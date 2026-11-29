@@ -11,6 +11,7 @@ import { useMediaResolver, type MediaResolution } from "@/lib/media-resolver";
 import { OtherMediaResult } from "@/components/other-media-result";
 import { assertLocalVideoSize } from "@/lib/video-merge";
 import { mergeBrowserVideo } from "@/lib/browser-video";
+import { DownloadButton } from "@/components/download-button";
 import { Button } from "@/components/ui/button";
 import { HomeContent } from "@/components/home-content";
 import { ReelsContent } from "@/components/reels-content";
@@ -383,15 +384,10 @@ export function DownloaderPage({ reels = false, language = "vi", title, intro, p
                     {visibleDownloadLinks(result.links).map((l) => (
                       <div key={l.quality} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-t border-border py-3 lg:block lg:border-0 lg:py-0">
                         <span className="min-w-0 text-sm lg:hidden">{t.quality}: {l.quality}{l.size ? ` (${fmtSize(l.size)})` : ""}</span>
-                      <Button asChild className="h-auto shrink-0 px-4 py-2 transition active:scale-[0.96] active:brightness-90 lg:w-full lg:py-3">
-                      <a
-                        download
-                        href={dl(l.url, "mp4", l.quality)}
-                      >
-                        <span className="lg:hidden">{t.download}</span>
-                        <span className="hidden lg:inline">{t.download} {l.quality}{l.size ? ` (${fmtSize(l.size)})` : ""}</span>
-                      </a>
-                      </Button>
+                        <DownloadButton language={language} href={dl(l.url, "mp4", l.quality)} className="h-auto shrink-0 px-4 py-2 transition active:scale-[0.96] lg:w-full lg:py-3">
+                          <span className="lg:hidden">{t.download}</span>
+                          <span className="hidden lg:inline">{t.download} {l.quality}{l.size ? ` (${fmtSize(l.size)})` : ""}</span>
+                        </DownloadButton>
                       </div>
                     ))}
 
@@ -427,9 +423,9 @@ export function DownloaderPage({ reels = false, language = "vi", title, intro, p
                       if (replacement?.kind === "link") {
                         const link = replacement.link;
                         return (
-                          <Button asChild variant="outline" className="h-auto whitespace-normal border-primary px-4 py-3 text-primary transition active:scale-[0.96]">
-                            <a download href={dl(link.url, "mp4", "1080p")}><Download />{t.download} Full HD 1080p{link.size ? ` (${fmtSize(link.size)})` : ""}</a>
-                          </Button>
+                          <DownloadButton language={language} href={dl(link.url, "mp4", "1080p")} variant="outline" className="h-auto whitespace-normal border-primary px-4 py-3 text-primary transition active:scale-[0.96]">
+                            <Download />{t.download} Full HD 1080p{link.size ? ` (${fmtSize(link.size)})` : ""}
+                          </DownloadButton>
                         );
                       }
                       return <Button type="button" variant="outline" disabled title="This source does not supply a verified native 2K or 1080p stream." className="h-auto whitespace-normal border-primary px-4 py-3 text-primary"><Download />2K · Not available</Button>;
@@ -453,19 +449,15 @@ export function DownloaderPage({ reels = false, language = "vi", title, intro, p
                     )}
 
                     {render.state === "done" && render.url && (
-                      <Button asChild variant="success" className="h-auto w-full whitespace-normal py-3 transition active:scale-[0.96]">
-                      <a
-                        download={render.url.startsWith("blob:") ? `fb-video-${result.render?.label ?? "hq"}.mp4` : ""}
-                        href={render.url.startsWith("blob:") ? render.url : dl(
-                          render.url,
-                          "mp4",
-                          result.render?.label ?? "hq",
-                        )}
-                        className="w-full cursor-pointer rounded-lg px-4 py-3 text-center text-sm font-semibold transition active:scale-[0.96] active:brightness-90"
+                      <DownloadButton
+                        language={language}
+                        variant="success"
+                        filename={render.url.startsWith("blob:") ? `fb-video-${result.render?.label ?? "hq"}.mp4` : ""}
+                        href={render.url.startsWith("blob:") ? render.url : dl(render.url, "mp4", result.render?.label ?? "hq")}
+                        className="h-auto w-full whitespace-normal py-3 text-center font-semibold transition active:scale-[0.96]"
                       >
                         {t.save} {result.render?.label ?? "HQ"}{render.size ? ` · ${fmtSize(render.size)}` : ""}
-                      </a>
-                      </Button>
+                      </DownloadButton>
                     )}
 
 
@@ -492,9 +484,9 @@ export function DownloaderPage({ reels = false, language = "vi", title, intro, p
                     )}
 
                     {mp3.state === "done" && mp3.url ? (
-                      <Button asChild variant="success" className="h-auto w-full whitespace-normal py-3 transition active:scale-[0.96] active:brightness-90">
-                        <a download href={dl(mp3.url, "mp3", `audio-${mp3Bitrate}kbps`)}><Download />{t.download} MP3 · {mp3Bitrate} kbps{mp3.size ? ` · ${fmtSize(mp3.size)}` : ""}</a>
-                      </Button>
+                      <DownloadButton language={language} href={dl(mp3.url, "mp3", `audio-${mp3Bitrate}kbps`)} variant="success" className="h-auto w-full whitespace-normal py-3 transition active:scale-[0.96]">
+                        <Download />{t.download} MP3 · {mp3Bitrate} kbps{mp3.size ? ` · ${fmtSize(mp3.size)}` : ""}
+                      </DownloadButton>
                     ) : (
                       <Button type="button" variant="outline" onClick={() => void onMp3()} disabled={mp3.state === "working"} className="h-auto w-full whitespace-normal border-primary py-3 text-primary transition active:scale-[0.96] active:brightness-90">
                         {mp3.state === "working" ? <LoaderCircle className="motion-safe:animate-spin" /> : <Music className="text-chart-2 [&_path]:stroke-chart-1 [&_circle]:fill-chart-2/20" />}
@@ -547,14 +539,9 @@ export function DownloaderPage({ reels = false, language = "vi", title, intro, p
                     {result.thumbnail && (
                       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-t border-border py-3 lg:block lg:border-0 lg:py-0">
                         <span className="min-w-0 text-sm lg:hidden">{t.thumbnail}</span>
-                        <Button asChild variant="outline" className="h-auto shrink-0 px-4 py-2 transition active:scale-[0.96] active:brightness-95 lg:w-full lg:py-3">
-                      <a
-                        download
-                        href={dl(result.thumbnail, "jpg", "thumb")}
-                      >
-                        <span className="lg:hidden">{t.download}</span><span className="hidden lg:inline">{t.image}</span>
-                      </a>
-                        </Button>
+                        <DownloadButton language={language} href={dl(result.thumbnail, "jpg", "thumb")} variant="outline" className="h-auto shrink-0 px-4 py-2 transition active:scale-[0.96] lg:w-full lg:py-3">
+                          <span className="lg:hidden">{t.download}</span><span className="hidden lg:inline">{t.image}</span>
+                        </DownloadButton>
                       </div>
                     )}
                   </div>
