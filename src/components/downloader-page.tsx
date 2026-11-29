@@ -1,11 +1,14 @@
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useRef, useState } from "react";
-import { fetchFbVideo, type FbResult } from "@/lib/fbdl.functions";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { fetchFbVideo } from "@/lib/fbdl.functions";
 import { startRender, startMp3, renderStatus } from "@/lib/render.functions";
 import { mp3Source } from "@/lib/mp3";
 import type { NativeSource } from "@/lib/facebook-streams";
 import { fullHdReplacement, visibleDownloadLinks, visibleNativeSources } from "@/lib/facebook-download-options";
-import { facebookLinkError, MAX_FACEBOOK_LINK_LENGTH } from "@/lib/facebook-link";
+import { MAX_FACEBOOK_LINK_LENGTH } from "@/lib/facebook-link";
+import { detectDownloaderPlatform, downloaderLinkError } from "@/lib/media-link";
+import { useMediaResolver, type MediaResolution } from "@/lib/media-resolver";
+import { OtherMediaResult } from "@/components/other-media-result";
 import { assertLocalVideoSize } from "@/lib/video-merge";
 import { mergeBrowserVideo } from "@/lib/browser-video";
 import { Button } from "@/components/ui/button";
@@ -31,15 +34,18 @@ function fmtSize(bytes?: number) {
   return `${Math.max(1, Math.round(bytes / 1e3))} KB`;
 }
 
-export function DownloaderPage({ reels = false, language = "vi" }: { reels?: boolean; language?: Language }) {
+export function DownloaderPage({ reels = false, language = "vi", title, intro, placeholder, example, children }: { reels?: boolean; language?: Language; title?: string; intro?: string; placeholder?: string; example?: string; children?: ReactNode }) {
   const t = copy[language];
   const run = useServerFn(fetchFbVideo);
+  const resolveMedia = useMediaResolver();
   const begin = useServerFn(startRender);
   const beginMp3 = useServerFn(startMp3);
   const check = useServerFn(renderStatus);
   const [url, setUrl] = useState("");
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<FbResult | null>(null);
+  const [resolution, setResolution] = useState<MediaResolution | null>(null);
+  const [requestError, setRequestError] = useState("");
+  const result = resolution?.platform === "facebook" ? resolution.result : null;
   const [render, setRender] = useState<RenderUi>({ state: "idle", progress: 0 });
   const [mp3, setMp3] = useState<RenderUi>({ state: "idle", progress: 0 });
   const mp3Bitrate = 320;
@@ -60,7 +66,7 @@ export function DownloaderPage({ reels = false, language = "vi" }: { reels?: boo
   }
 
   useEffect(() => {
-    if (loading || !result?.ok) return;
+    if (loading || !resolution || (resolution.platform === "facebook" && !resolution.result.ok)) return;
     const frame = requestAnimationFrame(() => {
       const panel = resultsPanel.current;
       if (!panel) return;
@@ -69,7 +75,7 @@ export function DownloaderPage({ reels = false, language = "vi" }: { reels?: boo
       window.scrollTo({ top: window.scrollY + distance, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
     });
     return () => cancelAnimationFrame(frame);
-  }, [loading, result, render.state === "done", mp3.state === "done"]);
+  }, [loading, resolution, render.state === "done", mp3.state === "done"]);
 
   useEffect(() => {
     const saved = localStorage.getItem("cc_api_key");
@@ -90,25 +96,29 @@ export function DownloaderPage({ reels = false, language = "vi" }: { reels?: boo
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const validationError = facebookLinkError(url);
+    if (loading) return;
+    const validationError = downloaderLinkError(url);
     setLinkError(validationError);
     if (validationError) { urlInput.current?.focus(); return; }
+    const platform = detectDownloaderPlatform(url);
+    if (!platform) return;
     setAcceptedPaste(false);
     clearLocalVideo();
     setLoading(true);
-    setResult(null);
+    setResolution(null);
+    setRequestError("");
     setRender({ state: "idle", progress: 0 });
     setMp3({ state: "idle", progress: 0 });
-    requestVersion.current += 1;
+    const current = ++requestVersion.current;
     if (mp3Timer.current) clearTimeout(mp3Timer.current);
     if (timer.current) clearTimeout(timer.current);
     try {
-      const res = await run({ data: { url } });
-      setResult(res);
-    } catch (err) {
-      setResult({ ok: false, links: [], error: "Unable to complete the request. Please check your connection and try again." });
+      const resolved = await resolveMedia(url.trim(), platform);
+      if (current === requestVersion.current) setResolution(resolved);
+    } catch (error) {
+      if (current === requestVersion.current) setRequestError(error instanceof Error ? error.message : "Unable to complete the request. Please check your connection and try again.");
     } finally {
-      setLoading(false);
+      if (current === requestVersion.current) setLoading(false);
     }
   }
 
@@ -119,12 +129,12 @@ export function DownloaderPage({ reels = false, language = "vi" }: { reels?: boo
       if (!navigator.clipboard?.readText) throw new Error("Clipboard unavailable");
       const text = await navigator.clipboard.readText();
       if (!text.trim()) {
-        setPasteError("Your clipboard is empty. Copy the Facebook video link first, or paste it into the box manually.");
+        setPasteError("Your clipboard is empty. Copy a public video link first, or paste it into the box manually.");
         return;
       }
       setUrl(text.trim());
-      setLinkError(facebookLinkError(text));
-      setAcceptedPaste(!facebookLinkError(text));
+      setLinkError(downloaderLinkError(text));
+      setAcceptedPaste(!downloaderLinkError(text));
     } catch {
       setPasteError("Clipboard access was denied. Please paste the link into the box manually.");
     }
@@ -177,7 +187,7 @@ export function DownloaderPage({ reels = false, language = "vi" }: { reels?: boo
         source = fresh.sources?.find(item => item.label === source?.label && item.height === source?.height);
         if (!source) throw new Error("This native resolution is no longer available. Process the Facebook link again or use HD/SD.");
       }
-      setResult(previous => previous ? { ...previous, render: source } : previous);
+      setResolution(previous => previous?.platform === "facebook" ? { ...previous, result: { ...previous.result, render: source } } : previous);
       assertLocalVideoSize(source.size ?? 0);
       const output = await mergeBrowserVideo(source.video, source.audio, controller.signal, (progress) => {
         if (requestVersion.current === version && !controller.signal.aborted) setRender({ state: "working", progress });
@@ -241,7 +251,8 @@ export function DownloaderPage({ reels = false, language = "vi" }: { reels?: boo
     const version = requestVersion.current;
     setMp3({ state: "working", progress: 5 });
     try {
-      const started = await beginMp3({ data: { source, ...(result?.originalUrl ? { facebookUrl: result.originalUrl } : {}), apiKey, bitrate: mp3Bitrate } });
+      const needsFreshSource = Boolean(result?.originalUrl && Date.now() - (result.extractedAt ?? 0) > 60_000);
+      const started = await beginMp3({ data: { source, ...(needsFreshSource && result?.originalUrl ? { facebookUrl: result.originalUrl } : {}), apiKey, bitrate: mp3Bitrate } });
       if (requestVersion.current !== version) return;
       if (!started.ok || !started.jobId) {
         const needKey = started.code === "credits" || started.code === "config";
@@ -267,10 +278,10 @@ export function DownloaderPage({ reels = false, language = "vi" }: { reels?: boo
       <section className="hero-gradient px-4 py-10 sm:py-12 lg:py-16">
         <div className="mx-auto max-w-3xl text-center">
           <h1 className="text-2xl font-bold text-primary-foreground sm:text-3xl lg:text-4xl">
-            {reels ? t.reelsTitle : t.videoTitle}
+            {title ?? (reels ? t.reelsTitle : t.videoTitle)}
           </h1>
           <p className="mt-3 text-sm text-primary-foreground/85">
-            {reels ? t.reelsIntro : t.videoIntro}
+            {intro ?? (reels ? t.reelsIntro : t.videoIntro)}
           </p>
 
           <form
@@ -284,7 +295,7 @@ export function DownloaderPage({ reels = false, language = "vi" }: { reels?: boo
               required
               maxLength={MAX_FACEBOOK_LINK_LENGTH}
               value={url}
-              onChange={(e) => { setUrl(e.target.value); setPasteError(""); setAcceptedPaste(false); setLinkError(linkError ? facebookLinkError(e.target.value) : ""); }}
+              onChange={(e) => { setUrl(e.target.value); setPasteError(""); setAcceptedPaste(false); setLinkError(linkError ? downloaderLinkError(e.target.value) : ""); }}
               onPaste={(e) => {
                 const text = e.clipboardData.getData("text/plain").trim();
                 // Do not suppress the browser's paste if clipboard data is unavailable.
@@ -292,14 +303,15 @@ export function DownloaderPage({ reels = false, language = "vi" }: { reels?: boo
                 e.preventDefault();
                 setUrl(text);
                 setPasteError("");
-                setLinkError(facebookLinkError(text));
-                setAcceptedPaste(!facebookLinkError(text));
+                setLinkError(downloaderLinkError(text));
+                setAcceptedPaste(!downloaderLinkError(text));
               }}
-              onBlur={() => { if (url) setLinkError(facebookLinkError(url)); }}
+              onBlur={() => { if (url) setLinkError(downloaderLinkError(url)); }}
               aria-invalid={Boolean(linkError)}
               aria-describedby={linkError ? "facebook-link-error" : undefined}
-              aria-label={reels ? t.reelPlaceholder : t.placeholder}
-              placeholder={reels ? t.reelPlaceholder : t.placeholder}
+              aria-label={placeholder ?? (reels ? t.reelPlaceholder : t.placeholder)}
+              placeholder={placeholder ?? (reels ? t.reelPlaceholder : t.placeholder)}
+              disabled={loading}
               className="min-w-0 w-full rounded-lg bg-transparent px-3 py-3 text-sm text-foreground outline-none placeholder:text-muted-foreground lg:flex-1"
             />
             <Button
@@ -330,14 +342,14 @@ export function DownloaderPage({ reels = false, language = "vi" }: { reels?: boo
           </div>
           {linkError && <p id="facebook-link-error" role="alert" className="mt-3 rounded-lg bg-card px-3 py-2 text-left text-sm leading-6 text-destructive">{linkError}</p>}
           {pasteError && <p role="alert" className="mt-2 text-sm text-primary-foreground">{pasteError}</p>}
-          <p className="mt-3 break-words text-xs leading-5 text-primary-foreground/80">
-            {reels ? t.reelExample : "Ex. https://www.facebook.com/watch?v=554413541934974 or https://fb.watch/lMDZjV1O0t/"}
-          </p>
+          {(example ?? (title ? "" : reels ? t.reelExample : "Ex. https://www.facebook.com/watch?v=554413541934974 or https://fb.watch/lMDZjV1O0t/")) && <p className="mt-3 break-words text-xs leading-5 text-primary-foreground/80">
+            {example ?? (reels ? t.reelExample : "Ex. https://www.facebook.com/watch?v=554413541934974 or https://fb.watch/lMDZjV1O0t/")}
+          </p>}
         </div>
       </section>
 
       <main className="container mx-auto px-4">
-        {(loading || result) && (
+        {(loading || resolution || requestError) && (
           <section ref={resultsPanel} className="mx-auto -mt-8 max-w-3xl rounded-xl bg-card p-5 shadow-card">
             {loading && (
               <p className="py-6 text-center text-sm text-muted-foreground">
@@ -345,11 +357,13 @@ export function DownloaderPage({ reels = false, language = "vi" }: { reels?: boo
               </p>
             )}
 
-            {result && !result.ok && (
-              <p className="py-4 text-center text-sm text-destructive">
-                {result.error}
+            {(requestError || (result && !result.ok)) && (
+              <p role="alert" className="py-4 text-center text-sm text-destructive">
+                {requestError || result?.error}
               </p>
             )}
+
+            {resolution && resolution.platform !== "facebook" && <OtherMediaResult resolution={resolution} language={language} />}
 
             {result?.ok && (
               <div className="grid grid-cols-[56px_minmax(0,1fr)] gap-x-3 gap-y-4 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-5">
@@ -371,6 +385,7 @@ export function DownloaderPage({ reels = false, language = "vi" }: { reels?: boo
                         <span className="min-w-0 text-sm lg:hidden">{t.quality}: {l.quality}{l.size ? ` (${fmtSize(l.size)})` : ""}</span>
                       <Button asChild className="h-auto shrink-0 px-4 py-2 transition active:scale-[0.96] active:brightness-90 lg:w-full lg:py-3">
                       <a
+                        download
                         href={dl(l.url, "mp4", l.quality)}
                       >
                         <span className="lg:hidden">{t.download}</span>
@@ -413,7 +428,7 @@ export function DownloaderPage({ reels = false, language = "vi" }: { reels?: boo
                         const link = replacement.link;
                         return (
                           <Button asChild variant="outline" className="h-auto whitespace-normal border-primary px-4 py-3 text-primary transition active:scale-[0.96]">
-                            <a href={dl(link.url, "mp4", "1080p")}><Download />{t.download} Full HD 1080p{link.size ? ` (${fmtSize(link.size)})` : ""}</a>
+                            <a download href={dl(link.url, "mp4", "1080p")}><Download />{t.download} Full HD 1080p{link.size ? ` (${fmtSize(link.size)})` : ""}</a>
                           </Button>
                         );
                       }
@@ -440,7 +455,7 @@ export function DownloaderPage({ reels = false, language = "vi" }: { reels?: boo
                     {render.state === "done" && render.url && (
                       <Button asChild variant="success" className="h-auto w-full whitespace-normal py-3 transition active:scale-[0.96]">
                       <a
-                        download={render.url.startsWith("blob:") ? `fb-video-${result.render?.label ?? "hq"}.mp4` : undefined}
+                        download={render.url.startsWith("blob:") ? `fb-video-${result.render?.label ?? "hq"}.mp4` : ""}
                         href={render.url.startsWith("blob:") ? render.url : dl(
                           render.url,
                           "mp4",
@@ -478,7 +493,7 @@ export function DownloaderPage({ reels = false, language = "vi" }: { reels?: boo
 
                     {mp3.state === "done" && mp3.url ? (
                       <Button asChild variant="success" className="h-auto w-full whitespace-normal py-3 transition active:scale-[0.96] active:brightness-90">
-                        <a href={dl(mp3.url, "mp3", `audio-${mp3Bitrate}kbps`)}><Download />{t.download} MP3 · {mp3Bitrate} kbps{mp3.size ? ` · ${fmtSize(mp3.size)}` : ""}</a>
+                        <a download href={dl(mp3.url, "mp3", `audio-${mp3Bitrate}kbps`)}><Download />{t.download} MP3 · {mp3Bitrate} kbps{mp3.size ? ` · ${fmtSize(mp3.size)}` : ""}</a>
                       </Button>
                     ) : (
                       <Button type="button" variant="outline" onClick={() => void onMp3()} disabled={mp3.state === "working"} className="h-auto w-full whitespace-normal border-primary py-3 text-primary transition active:scale-[0.96] active:brightness-90">
@@ -534,6 +549,7 @@ export function DownloaderPage({ reels = false, language = "vi" }: { reels?: boo
                         <span className="min-w-0 text-sm lg:hidden">{t.thumbnail}</span>
                         <Button asChild variant="outline" className="h-auto shrink-0 px-4 py-2 transition active:scale-[0.96] active:brightness-95 lg:w-full lg:py-3">
                       <a
+                        download
                         href={dl(result.thumbnail, "jpg", "thumb")}
                       >
                         <span className="lg:hidden">{t.download}</span><span className="hidden lg:inline">{t.image}</span>
@@ -548,13 +564,13 @@ export function DownloaderPage({ reels = false, language = "vi" }: { reels?: boo
           </section>
         )}
 
-        {language !== "en" ? <LocalizedContent language={language} reels={reels} onStart={() => {
+        {children ?? (language !== "en" ? <LocalizedContent language={language} reels={reels} onStart={() => {
           urlInput.current?.scrollIntoView({ behavior: "smooth", block: "center" });
           urlInput.current?.focus({ preventScroll: true });
         }} /> : reels ? <ReelsContent /> : <HomeContent onStart={() => {
           urlInput.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "center" });
           urlInput.current?.focus({ preventScroll: true });
-        }} />}
+        }} />)}
       </main>
 
 

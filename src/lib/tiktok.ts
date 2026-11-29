@@ -23,7 +23,7 @@ export const tiktokCopy = {
 export function isTikTokMediaUrl(value: string) {
   try { const url = new URL(value); return url.protocol === "https:" && !url.username && !url.password && !url.port && (/(^|\.)(tiktokcdn\.com|tiktokcdn-us\.com|tiktokcdn-eu\.com|tikwm\.com)$/.test(url.hostname) || /^v\d+-[a-z0-9-]+\.(?:us\.)?tiktok\.com$/.test(url.hostname)); } catch { return false; }
 }
-export type TikTokVideo = { id: string; title: string; author: string; cover: string; size: number; watermarkSize: number; watermark: boolean };
+export type TikTokVideo = { id: string; title: string; author: string; cover: string; size: number; watermarkSize: number; watermark: boolean; source?: string | undefined };
 // Browser-side lookup: Tikwm allows CORS, so each visitor uses their own rate limit instead of the shared server IP.
 export async function resolveTikTokInBrowser(url: string): Promise<TikTokVideo | null> {
   try {
@@ -36,6 +36,6 @@ export async function resolveTikTokInBrowser(url: string): Promise<TikTokVideo |
     if (typeof data.play !== "string" || !isTikTokMediaUrl(data.play)) return null;
     const text = (value: unknown) => typeof value === "string" ? value : "";
     const num = (value: unknown) => typeof value === "number" ? value : 0;
-    return { id: data.id, title: text(data.title) || "TikTok video", author: text(data.author?.nickname), cover: isTikTokMediaUrl(text(data.cover)) ? text(data.cover) : "", size: num(data.size), watermarkSize: num(data.wm_size), watermark: isTikTokMediaUrl(text(data.wmplay)) };
+    return { id: data.id, title: text(data.title) || "TikTok video", author: text(data.author?.nickname), cover: isTikTokMediaUrl(text(data.cover)) ? text(data.cover) : "", size: num(data.size), watermarkSize: num(data.wm_size), watermark: isTikTokMediaUrl(text(data.wmplay)), source: data.play };
   } catch { return null; }
 }

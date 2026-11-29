@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { isDownloadMediaUrl, pullFacebookMedia } from "@/lib/facebook-media.server";
-import { downloadFailure, isMp3Header } from "@/lib/download-response";
+import { downloadFailure, isMp3Header, shouldVerifyMp3Start } from "@/lib/download-response";
 
 export const Route = createFileRoute("/api/public/download")({
   server: {
@@ -17,27 +17,11 @@ export const Route = createFileRoute("/api/public/download")({
         if (!target) return downloadFailure(request, "Missing media address.", 400);
         const sourceUrl = target;
 
-        let host = "";
-        try {
-          host = new URL(target).hostname;
-        } catch {
-          return downloadFailure(request, "Invalid media address.", 400);
-        }
-        if (
-          !isDownloadMediaUrl(target)
-        )
-          return downloadFailure(request, "Unsupported media address.", 403);
+        if (!isDownloadMediaUrl(target)) return downloadFailure(request, "Unsupported media address.", 403);
 
-        const ua =
-          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
-        const range = type === "mp3" ? null : request.headers.get("range");
+        const range = request.headers.get("range");
 
         async function pull(withRange: boolean) {
-          const h: Record<string, string> = {
-            "user-agent": ua,
-            referer: "https://www.facebook.com/",
-          };
-          if (withRange && range) h["range"] = range;
           try {
             return await pullFacebookMedia(sourceUrl, withRange ? range : null);
           } catch {
@@ -63,7 +47,7 @@ export const Route = createFileRoute("/api/public/download")({
 
         // Never turn MP4/M4A bytes into an apparent MP3 by changing headers.
         let body: ReadableStream<Uint8Array> = upstream.body;
-        if (type === "mp3") {
+        if (type === "mp3" && shouldVerifyMp3Start(upstream.status, range)) {
           const reader = body.getReader();
           const first = await reader.read();
           if (first.done || !isMp3Header(first.value)) {

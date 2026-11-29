@@ -10,12 +10,16 @@ export const Route = createFileRoute("/api/public/tiktok-download")({
     try {
       const { getTikTokVideo, pullTikTokMedia } = await import("@/lib/tiktok.server");
       const thumbnail = variant === "thumbnail";
-      // ID-derived Tikwm media links work even when re-resolving is rate-limited or blocked.
+      // Start with the deterministic media URL. Re-resolve only if that source fails.
       const direct = thumbnail ? `https://www.tikwm.com/video/cover/${id}.webp` : `https://www.tikwm.com/video/media/${variant === "watermark" ? "wmplay" : "play"}/${id}.mp4`;
-      const source = await getTikTokVideo(`https://www.tiktok.com/@video/video/${id}`).catch(() => undefined);
-      const target = (thumbnail ? source?.video.cover : variant === "watermark" ? source?.wmplay : source?.play) || direct;
-      let upstream = await pullTikTokMedia(target, thumbnail ? null : request.headers.get("range")).catch(() => undefined);
-      if (!upstream?.ok && target !== direct) upstream = await pullTikTokMedia(direct, thumbnail ? null : request.headers.get("range"));
+      const range = thumbnail ? null : request.headers.get("range");
+      let upstream = await pullTikTokMedia(direct, range).catch(() => undefined);
+      if (!upstream?.ok) {
+        await upstream?.body?.cancel();
+        const source = await getTikTokVideo(`https://www.tiktok.com/@video/video/${id}`).catch(() => undefined);
+        const target = thumbnail ? source?.video.cover : variant === "watermark" ? source?.wmplay : source?.play;
+        if (target && target !== direct) upstream = await pullTikTokMedia(target, range).catch(() => undefined);
+      }
       const contentType = upstream?.headers.get("content-type") || "";
       if (!upstream?.ok || !upstream.body || !(thumbnail ? /^image\/(jpeg|png|webp|avif)(;|$)/i.test(contentType) : /video\/|application\/octet-stream/i.test(contentType))) { await upstream?.body?.cancel(); return downloadFailure(request, "The media is temporarily unavailable or expired. Please process the link again."); }
       const ext = /webm/i.test(contentType) ? "webm" : /quicktime/i.test(contentType) ? "mov" : "mp4";

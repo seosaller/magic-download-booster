@@ -22,7 +22,7 @@ export const startMp3 = createServerFn({ method: "POST" })
   .inputValidator((input: { source?: string; facebookUrl?: string; tiktokId?: string; apiKey?: string; bitrate?: number }) => {
     const source = String(input?.source ?? "");
     const tiktokId = input?.tiktokId;
-    if (tiktokId ? !/^\d{10,25}$/.test(tiktokId) : !isFacebookMediaUrl(source)) throw new Error("Invalid audio source.");
+    if (tiktokId ? !/^\d{10,25}$/.test(tiktokId) || (Boolean(source) && !isFacebookMediaUrl(source)) : !isFacebookMediaUrl(source)) throw new Error("Invalid audio source.");
     const { facebookUrl } = input;
     return { source, facebookUrl, tiktokId, apiKey: String(input?.apiKey ?? "").trim().slice(0, 600), bitrate: parseMp3Bitrate(input?.bitrate) };
   })
@@ -32,7 +32,7 @@ export const startMp3 = createServerFn({ method: "POST" })
     try {
       // Convert the complete playable video; music-only fields can omit speech.
       let source = data.tiktokId
-        ? (await (await import("./tiktok.server")).getTikTokVideo(`https://www.tiktok.com/@video/video/${data.tiktokId}`)).play
+        ? data.source || (await (await import("./tiktok.server")).getTikTokVideo(`https://www.tiktok.com/@video/video/${data.tiktokId}`)).play
         : data.source;
       // Refresh signed Facebook/provider links immediately before conversion.
       if (data.facebookUrl) {

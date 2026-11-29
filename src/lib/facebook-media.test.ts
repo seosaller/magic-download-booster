@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { boundedAudioInput, isDownloadMediaUrl, MAX_AUDIO_INPUT_BYTES, pullFacebookMedia } from "./facebook-media.server";
-import { downloadFailure, isMp3Header } from "./download-response";
+import { downloadFailure, isMp3Header, shouldVerifyMp3Start } from "./download-response";
 const originalFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = originalFetch; });
 test("allows CloudConvert export hosts but rejects credentials, ports and non-HTTPS", () => {
@@ -18,6 +18,12 @@ test("MP3 sniffing rejects MP4 and M4A instead of renaming them", () => {
   expect(isMp3Header(new Uint8Array([0xff, 0xfb, 0x90]))).toBe(true);
   expect(isMp3Header(new Uint8Array([0, 0, 0, 20, 0x66, 0x74, 0x79, 0x70]))).toBe(false);
   expect(isMp3Header(new Uint8Array([0xff, 0xf1]))).toBe(false);
+});
+test("MP3 resume verifies full responses but streams genuine later ranges", () => {
+  expect(shouldVerifyMp3Start(200, null)).toBe(true);
+  expect(shouldVerifyMp3Start(206, "bytes=0-999")).toBe(true);
+  expect(shouldVerifyMp3Start(206, "bytes=1000-1999")).toBe(false);
+  expect(shouldVerifyMp3Start(200, "bytes=1000-1999")).toBe(true);
 });
 test("audio conversion rejects expired HTML, empty bytes and oversized input", async () => {
   expect(MAX_AUDIO_INPUT_BYTES).toBe(67108864);

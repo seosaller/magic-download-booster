@@ -121,10 +121,11 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   const [downloadError, setDownloadError] = useState("");
-  // Download links run in a hidden frame so a failed file request never replaces the page.
+  // Published phones/tablets use native attachment streaming. Only embedded previews
+  // need a hidden frame to keep an upstream error from replacing the preview document.
   useEffect(() => {
     function onClick(event: MouseEvent) {
-      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
+      if (window.self === window.top || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
       const link = (event.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
       if (!link) return;
       const url = new URL(link.href, window.location.href);

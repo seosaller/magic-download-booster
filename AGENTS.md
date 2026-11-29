@@ -26,9 +26,9 @@
 - Determine the document language and navigation from the current route, not browser storage, so SSR and language links remain consistent.
 - Downloader information layouts share compact reading styles across languages so mobile and tablet spacing and card density stay consistent.
 - Validate Facebook links with the shared Zod schema in the browser and server function; restrict page-fetch redirects to approved Facebook hosts to prevent arbitrary outbound requests.
-- TikTok retains its existing Tikwm resolution with GenDownload as an alternative; Douyin, Twitter/X and Threads use separate localized routes sharing SocialDownloader and a validated GenDownload adapter, keeping platform flows independent.
+- Every downloader route renders DownloaderPage with its own localized copy and SEO content; detect the platform from the submitted URL and share the existing Facebook, TikTok and GenDownload resolvers/results instead of restricting input to the current route.
 - GenDownload is called without credentials as documented; download proxies validate every media redirect against approved public provider/CDN hosts so submitted addresses cannot become arbitrary outbound requests.
 - TikTok thumbnails use the validated ID-based proxy; MP3 conversion uploads the bounded complete playable video fetched with TikTok headers to CloudConvert, avoiding CDN import failures while preserving speech and music and reusing shared status polling.
-- Reuse resolved public TikTok sources in a bounded, short-lived server cache to avoid duplicate provider requests during thumbnail loading and downloads; cache misses always resolve and validate again.
+- Start TikTok thumbnails and downloads from validated ID-derived media URLs and resolve again only when those sources fail; reuse browser-resolved playable sources for MP3 and keep the bounded short-lived server cache for required fallbacks.
 - Keep Bun test files outside the application TypeScript compilation to prevent Bun's fetch declarations from overriding Worker/browser fetch types; run the tests with Bun separately.
 - Threads share redirects stay on validated official post/share URLs; public post extraction selects each carousel video's best playable version separately and excludes replies, while GenDownload is a disclosed fallback when the full list cannot be read.

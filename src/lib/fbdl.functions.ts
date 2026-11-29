@@ -83,6 +83,7 @@ async function fetchHtml(url: string, mobile: boolean, redirects = 0): Promise<s
       "upgrade-insecure-requests": "1",
     },
     redirect: "manual",
+    signal: AbortSignal.timeout(15000),
   });
   if (res.status >= 300 && res.status < 400) {
     const location = res.headers.get("location");
@@ -140,20 +141,6 @@ function parse(html: string): FbResult {
 
 }
 
-async function headSize(url: string): Promise<number | undefined> {
-  try {
-    const res = await fetch(url, {
-      method: "HEAD",
-      headers: { "user-agent": UA, referer: "https://www.facebook.com/" },
-      redirect: "follow",
-    });
-    const len = Number(res.headers.get("content-length"));
-    return Number.isFinite(len) && len > 0 ? len : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 /** Reels, share and watch links all carry a numeric video id somewhere. */
 function videoId(url: string, html?: string): string | undefined {
   const fromUrl =
@@ -178,72 +165,76 @@ function renderVariants(id: string) {
   ];
 }
 
+type Variant = { url: string; mobile: boolean };
+type VariantResult = { parsed: FbResult; html: string };
+
+function uniqueVariants(variants: (Variant | undefined)[]) {
+  const seen = new Set<string>();
+  return variants.filter((variant): variant is Variant => {
+    if (!variant) return false;
+    const key = `${variant.mobile}:${variant.url}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 export const fetchFbVideo = createServerFn({ method: "POST" })
   .inputValidator((input: { url: string }) => facebookRequestSchema.parse(input))
   .handler(async ({ data }): Promise<FbResult> => {
     const id = videoId(data.url);
-    const variants = [
-      { url: data.url, mobile: false },
-      { url: data.url.replace("www.facebook.com", "m.facebook.com"), mobile: true },
-      { url: data.url, mobile: true },
-      ...(id ? renderVariants(id) : []),
-    ];
-    let last: FbResult = { ok: false, links: [], error: "Video not found." };
-    for (const v of variants) {
-      try {
-        const html = await fetchHtml(v.url, v.mobile);
-        const parsed = parse(html);
-        if (parsed.ok) {
-          // Reels often render only the plain HD/SD streams; the watch page for
-          // the same video id still carries the high-res DASH representations.
-          if (!parsed.render || !parsed.fullHd) {
-            const rid = id ?? videoId(v.url, html);
-            const rv = rid ? renderVariants(rid)[0] : undefined;
-            if (rv && rv.url !== v.url) {
-              try {
-                const alt = parse(await fetchHtml(rv.url, rv.mobile));
-                if (alt.render) parsed.render = alt.render;
-                if (alt.sources?.length) parsed.sources = alt.sources;
-                if (alt.audio) parsed.audio = alt.audio;
-                if (alt.fullHd) parsed.fullHd = alt.fullHd;
-              } catch {
-                /* keep the plain HD/SD links */
-              }
-            }
-          }
-          const probes: Promise<number | undefined>[] = [
-            ...parsed.links.map((l) => headSize(l.url)),
-            parsed.render
-              ? Promise.all([
-                  headSize(parsed.render.video),
-                  headSize(parsed.render.audio),
-                ]).then(([v, a]) => (v && a ? v + a : (v ?? a)))
-              : Promise.resolve(undefined),
-          ];
-          const sizes = await Promise.all(probes);
-          parsed.links.forEach((l, i) => {
-            l.size = sizes[i];
-          });
-          if (parsed.render)
-            parsed.render.size = sizes[sizes.length - 1] ?? undefined;
-          if (parsed.fullHd) {
-            const [videoSize, audioSize] = await Promise.all([headSize(parsed.fullHd.video), headSize(parsed.fullHd.audio)]);
-            parsed.fullHd.size = videoSize && audioSize ? videoSize + audioSize : undefined;
-            const match = parsed.sources?.find(source => source.video === parsed.fullHd?.video);
-            if (match && parsed.fullHd.size) match.size = parsed.fullHd.size;
-          }
-          parsed.originalUrl = data.url;
-          parsed.extractedAt = Date.now();
-          return parsed;
-        }
-        last = parsed;
-      } catch (e) {
-        last = { ok: false, links: [], error: "Unable to retrieve the video. Please check the public Facebook link and try again." };
-      }
+    const original = { url: data.url, mobile: false };
+    const mobile = { url: data.url.replace("www.facebook.com", "m.facebook.com"), mobile: true };
+    const watch = id ? renderVariants(id)[0] : undefined;
+    const variants = uniqueVariants([original, watch, mobile, { url: data.url, mobile: true }, ...(id ? renderVariants(id) : [])]);
+    const attempted = new Set<string>();
+    async function attempt(variant: Variant): Promise<VariantResult> {
+      attempted.add(`${variant.mobile}:${variant.url}`);
+      const html = await fetchHtml(variant.url, variant.mobile);
+      return { parsed: parse(html), html };
     }
+    async function batch(batchVariants: (Variant | undefined)[]) {
+      const selected = uniqueVariants(batchVariants).filter(variant => !attempted.has(`${variant.mobile}:${variant.url}`));
+      const settled = await Promise.allSettled(selected.map(attempt));
+      return settled.flatMap(item => item.status === "fulfilled" ? [item.value] : []);
+    }
+
+    // The original page and its watch representation are independent lookups.
+    // Racing them avoids making Reels wait for a serial mobile/watch fallback chain.
+    let completed = await batch([original, watch ?? mobile]);
+    let successes = completed.filter(item => item.parsed.ok);
+    const discoveredId = id ?? completed.map(item => videoId(data.url, item.html)).find(Boolean);
+    if (successes.length && !successes.some(item => item.parsed.render)) {
+      completed = completed.concat(await batch([mobile, discoveredId ? renderVariants(discoveredId)[0] : undefined]));
+      successes = completed.filter(item => item.parsed.ok);
+    }
+    if (!successes.length) {
+      completed = completed.concat(await batch(variants));
+      successes = completed.filter(item => item.parsed.ok);
+    }
+    if (successes.length) {
+      const primary = successes[0]!.parsed;
+      const richest = [...successes].sort((a, b) => {
+        const score = (item: VariantResult) => (item.parsed.sources?.length ?? 0) * 10 + (item.parsed.render ? 3 : 0) + (item.parsed.fullHd ? 2 : 0) + item.parsed.links.length;
+        return score(b) - score(a);
+      })[0]!.parsed;
+      return {
+        ...primary,
+        links: primary.links.length ? primary.links : richest.links,
+        render: richest.render ?? primary.render,
+        sources: richest.sources?.length ? richest.sources : primary.sources,
+        audio: richest.audio ?? primary.audio,
+        fullHd: richest.fullHd ?? primary.fullHd,
+        originalUrl: data.url,
+        extractedAt: Date.now(),
+      };
+    }
+
     try {
       const { extractGenDownload } = await import("./gendownload.server");
       const alternative = await extractGenDownload(data.url);
       return { ok: true, originalUrl: data.url, extractedAt: Date.now(), title: alternative.title, thumbnail: alternative.thumbnail, audio: alternative.audioFormats?.[0]?.url, links: alternative.formats.filter(format => format.ext === "mp4").map(format => ({ quality: format.label, url: format.url, size: format.size || undefined })) };
-    } catch { return last; }
+    } catch {
+      return { ok: false, links: [], error: "Unable to retrieve the video. Check that it is public and still available, then try again." };
+    }
   });

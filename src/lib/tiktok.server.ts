@@ -14,7 +14,7 @@ export async function getTikTokVideo(url: string) {
       const format = extracted.formats.find(format => format.ext === "mp4");
       const id = /\/video\/(\d+)/.exec(url)?.[1];
       if (!format || !id) throw originalError;
-      const result = { video: { id, title: extracted.title, author: extracted.author, cover: extracted.thumbnail, size: format.size, watermarkSize: 0, watermark: false }, play: format.url, wmplay: undefined };
+      const result = { video: { id, title: extracted.title, author: extracted.author, cover: extracted.thumbnail, size: format.size, watermarkSize: 0, watermark: false, source: format.url }, play: format.url, wmplay: undefined };
       resolvedVideos.set(id, { expires: Date.now() + 240_000, result });
       return result;
     } catch { throw originalError; }
@@ -26,9 +26,9 @@ export async function getTikwmVideo(url: string) {
   if (cached && cached.expires > Date.now()) return cached.result;
   let parsed: z.SafeParseReturnType<unknown, z.infer<typeof responseSchema>> | undefined;
   let limited = false;
-  for (let attempt = 0; attempt < 5; attempt++) {
-    if (attempt) await new Promise(resolve => setTimeout(resolve, 1200 * attempt));
-    const response = await fetch("https://www.tikwm.com/api/", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ url }), signal: AbortSignal.timeout(25000) });
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt) await new Promise(resolve => setTimeout(resolve, 1100 * attempt));
+    const response = await fetch("https://www.tikwm.com/api/", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ url }), signal: AbortSignal.timeout(12000) });
     limited = response.status === 429;
     if (limited) continue;
     if (!response.ok) throw new Error("The TikTok download service is temporarily unavailable. Please try again.");
@@ -41,7 +41,7 @@ export async function getTikwmVideo(url: string) {
   if (!parsed.success || parsed.data.code !== 0 || !parsed.data.data) throw new Error("This video could not be retrieved. Check that it is public and still available on TikTok.");
   const data = parsed.data.data;
   if (data.images?.length || !data.play || !isTikTokMediaUrl(data.play)) throw new Error("This post is not a supported public TikTok video. Photo posts and LIVE streams cannot be downloaded.");
-  const video: TikTokVideo = { id: data.id, title: data.title || "TikTok video", author: data.author?.nickname || "", cover: data.cover && isTikTokMediaUrl(data.cover) ? data.cover : "", size: data.size || 0, watermarkSize: data.wm_size || 0, watermark: Boolean(data.wmplay && isTikTokMediaUrl(data.wmplay)) };
+  const video: TikTokVideo = { id: data.id, title: data.title || "TikTok video", author: data.author?.nickname || "", cover: data.cover && isTikTokMediaUrl(data.cover) ? data.cover : "", size: data.size || 0, watermarkSize: data.wm_size || 0, watermark: Boolean(data.wmplay && isTikTokMediaUrl(data.wmplay)), source: data.play };
   const result = { video, play: data.play, wmplay: data.wmplay && isTikTokMediaUrl(data.wmplay) ? data.wmplay : undefined };
   if (resolvedVideos.size >= 100) { const oldest = resolvedVideos.keys().next().value; if (oldest) resolvedVideos.delete(oldest); }
   resolvedVideos.set(data.id, { expires: Date.now() + 240_000, result });

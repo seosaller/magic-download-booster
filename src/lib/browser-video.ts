@@ -36,11 +36,15 @@ export async function mergeBrowserVideo(video: string, audio: string, signal: Ab
   try {
     if (signal.aborted) throw new Error("Video processing cancelled.");
     progress(5);
-    await ffmpeg.load({ coreURL, wasmURL: wasmAsset.url, classWorkerURL });
+    // Conversion still requires complete inputs, but engine startup and both
+    // bounded media reads no longer wait for one another.
+    const loading = ffmpeg.load({ coreURL, wasmURL: wasmAsset.url, classWorkerURL });
+    const media = Promise.all([readMedia(video), readMedia(audio)]);
+    const [, [videoData, audioData]] = await Promise.all([loading, media]);
     progress(20);
-    await ffmpeg.writeFile("video.mp4", await readMedia(video));
+    await ffmpeg.writeFile("video.mp4", videoData);
     progress(45);
-    await ffmpeg.writeFile("audio.m4a", await readMedia(audio));
+    await ffmpeg.writeFile("audio.m4a", audioData);
     progress(65);
     ffmpeg.on("progress", ({ progress: value }) => progress(Math.min(95, 65 + Math.max(0, value) * 30)));
     const code = await ffmpeg.exec(videoMergeArgs(), 120_000);

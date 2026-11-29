@@ -46,3 +46,7 @@
 - [x] Support Threads share links and separate carousel video downloads; supplied link downloaded 14,406,771-byte H.264/AAC MP4 without navigation, 12 tests pass including three-video carousel extraction and redirect safety; real multi-video post remains unverified because the supplied post contains one video.
 
 - [x] Remove the dedicated Facebook 1080p control and related home/Reels content in all languages; preserve other download processing.
+- [x] Verify this checkout owns magic-download-booster.lovable.app and record the current mobile/tablet/desktop critical path.
+- [x] Detect every supported platform URL on every downloader route while preserving route content, validation and stale-request safety.
+- [x] Reduce extraction and download-start latency without bypassing conversions, security checks or existing fallbacks.
+- [x] Test mixed-platform routes, MP4/MP3 and available higher-resolution downloads at phone, tablet and desktop sizes; record timings and limitations in LATENCY-VERIFICATION.md.

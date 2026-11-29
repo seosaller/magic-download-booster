@@ -1,0 +1,38 @@
+import { useServerFn } from "@tanstack/react-start";
+import { fetchFbVideo, type FbResult } from "./fbdl.functions";
+import { fetchTikTok } from "./tiktok.functions";
+import { fetchSocialVideo } from "./social.functions";
+import { resolveTikTokInBrowser, type TikTokVideo } from "./tiktok";
+import type { GenVideo } from "./gendownload";
+import type { SocialPlatform } from "./social";
+import { isSocialResolution, type DownloaderPlatform } from "./media-link";
+
+export type MediaResolution =
+  | { platform: "facebook"; result: FbResult }
+  | { platform: "tiktok"; video: TikTokVideo }
+  | { platform: SocialPlatform; videos: GenVideo[]; warning: string };
+
+export type NonFacebookResolution = Exclude<MediaResolution, { platform: "facebook" }>;
+
+/** All routes share these exact resolvers; no provider is called until detection succeeds. */
+export function useMediaResolver() {
+  const facebook = useServerFn(fetchFbVideo);
+  const tiktok = useServerFn(fetchTikTok);
+  const social = useServerFn(fetchSocialVideo);
+
+  return async (url: string, platform: DownloaderPlatform): Promise<MediaResolution> => {
+    if (platform === "facebook") return { platform, result: await facebook({ data: { url } }) };
+    if (platform === "tiktok") {
+      // Browser-first avoids the shared server rate limit and a slow server retry chain.
+      const local = await resolveTikTokInBrowser(url);
+      if (local) return { platform, video: local };
+      const result = await tiktok({ data: { url } });
+      if (!result.ok) throw new Error(result.error);
+      return { platform, video: result.video };
+    }
+    if (!isSocialResolution(platform)) throw new Error("This video platform is not supported.");
+    const result = await social({ data: { url, platform } });
+    if (!result.ok) throw new Error(result.error);
+    return { platform, videos: result.videos, warning: result.warning };
+  };
+}
