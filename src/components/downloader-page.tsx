@@ -48,6 +48,14 @@ export function DownloaderPage({ reels = false, language = "vi", title, intro, p
   const [requestError, setRequestError] = useState("");
   const result = resolution?.platform === "facebook" ? resolution.result : null;
   const [render, setRender] = useState<RenderUi>({ state: "idle", progress: 0 });
+  const savedVideo = render.state === "done" && render.url ? result?.render : undefined;
+
+  function isSavedVideo(source: NativeSource) {
+    return savedVideo?.label === source.label &&
+      savedVideo.width === source.width &&
+      savedVideo.height === source.height;
+  }
+
   const [mp3, setMp3] = useState<RenderUi>({ state: "idle", progress: 0 });
   const mp3Bitrate = 320;
   const [apiKey, setApiKey] = useState("");
@@ -391,7 +399,7 @@ export function DownloaderPage({ reels = false, language = "vi", title, intro, p
                       </div>
                     ))}
 
-                    {visibleNativeSources(result.sources ?? []).map(source => (
+                    {visibleNativeSources(result.sources ?? []).filter(source => !isSavedVideo(source)).map(source => (
                       <Button
                         key={source.video}
                         type="button"
@@ -413,9 +421,10 @@ export function DownloaderPage({ reels = false, language = "vi", title, intro, p
                       if (sources.some(source => Math.min(source.width || source.height, source.height) >= 1440) || visibleDownloadLinks(result.links).some(link => /^(2K|4K|1440p|2160p)/i.test(link.quality))) return null;
                       const replacement = fullHdReplacement(sources, result.links);
                       if (replacement?.kind === "native") {
-                        const source = replacement.source;
+                        const source = { ...replacement.source, label: "1080p" };
+                        if (isSavedVideo(source)) return null;
                         return (
-                          <Button type="button" variant="outline" disabled={render.state === "working"} onClick={() => void onFreeRender({ ...source, label: "1080p" })} className="h-auto whitespace-normal border-primary px-4 py-3 text-primary transition active:scale-[0.96]">
+                          <Button type="button" variant="outline" disabled={render.state === "working"} onClick={() => void onFreeRender(source)} className="h-auto whitespace-normal border-primary px-4 py-3 text-primary transition active:scale-[0.96]">
                             <Download />{t.download} Full HD 1080p ({source.width}×{source.height}{source.size ? ` · ~${fmtSize(source.size)}` : ""})
                           </Button>
                         );
