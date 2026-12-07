@@ -17,7 +17,7 @@ describe("route-independent video link detection", () => {
     expect(detectDownloaderPlatform(`  ${examples.threads}\n`)).toBe("threads");
   });
   it("keeps platform-specific errors for malformed supported-host links", () => {
-    expect(downloaderLinkError("https://www.tiktok.com/@name/live")).toContain("not a video");
+    expect(downloaderLinkError("https://www.tiktok.com/@name/live")).toContain("Profiles and LIVE links are unsupported");
     expect(downloaderLinkError("https://www.threads.com/@user")).toContain("Threads");
   });
   it("rejects unsupported, deceptive and incomplete links", () => {

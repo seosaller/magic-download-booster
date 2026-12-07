@@ -2,14 +2,14 @@ import { useServerFn } from "@tanstack/react-start";
 import { fetchFbVideo, type FbResult } from "./fbdl.functions";
 import { fetchTikTok } from "./tiktok.functions";
 import { fetchSocialVideo } from "./social.functions";
-import { resolveTikTokInBrowser, type TikTokVideo } from "./tiktok";
+import { resolveTikTokInBrowser, type TikTokVideo, type TikTokSlideshow } from "./tiktok";
 import type { GenVideo } from "./gendownload";
 import type { SocialPlatform } from "./social";
 import { isSocialResolution, type DownloaderPlatform } from "./media-link";
 
 export type MediaResolution =
   | { platform: "facebook"; result: FbResult }
-  | { platform: "tiktok"; video: TikTokVideo }
+  | { platform: "tiktok"; video: TikTokVideo | TikTokSlideshow }
   | { platform: SocialPlatform; videos: GenVideo[]; warning: string };
 
 export type NonFacebookResolution = Exclude<MediaResolution, { platform: "facebook" }>;
@@ -28,7 +28,7 @@ export function useMediaResolver() {
       if (local) return { platform, video: local };
       const result = await tiktok({ data: { url } });
       if (!result.ok) throw new Error(result.error);
-      return { platform, video: result.video };
+      return { platform, video: "slideshow" in result.post ? result.post.slideshow : result.post.video };
     }
     if (!isSocialResolution(platform)) throw new Error("This video platform is not supported.");
     const result = await social({ data: { url, platform } });

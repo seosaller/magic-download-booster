@@ -5,18 +5,24 @@ import { DownloadButton } from "@/components/download-button";
 import { Button } from "@/components/ui/button";
 import { startMp3, renderStatus } from "@/lib/render.functions";
 import { copy, type Language } from "@/lib/i18n";
-import { tiktokCopy } from "@/lib/tiktok";
+import { tiktokCopy, type TikTokVideo } from "@/lib/tiktok";
+import { TikTokSlideshowResult } from "./tiktok-slideshow-result";
 import { socialCopy } from "@/lib/social";
 import type { NonFacebookResolution } from "@/lib/media-resolver";
 
 function sizeLabel(bytes: number) { return bytes > 0 ? ` · ${(bytes / 1e6).toFixed(1)} MB` : ""; }
 
 export function OtherMediaResult({ resolution, language }: { resolution: NonFacebookResolution; language: Language }) {
-  if (resolution.platform === "tiktok") return <TikTokResult video={resolution.video} language={language} />;
+  if (resolution.platform === "tiktok") {
+    const post = resolution.video;
+    return "photos" in post
+      ? <TikTokSlideshowResult key={post.id} slideshow={post} language={language} />
+      : <TikTokResult video={post} language={language} />;
+  }
   return <SocialResult resolution={resolution} language={language} />;
 }
 
-function TikTokResult({ video, language }: { video: Extract<NonFacebookResolution, { platform: "tiktok" }>["video"]; language: Language }) {
+function TikTokResult({ video, language }: { video: TikTokVideo; language: Language }) {
   const t = copy[language];
   const text = tiktokCopy[language];
   const convertMp3 = useServerFn(startMp3);

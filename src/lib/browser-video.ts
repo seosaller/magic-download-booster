@@ -1,6 +1,7 @@
 import coreURL from "../../node_modules/@ffmpeg/core/dist/esm/ffmpeg-core.js?url";
 import wasmAsset from "../../public/wasm/ffmpeg-core.wasm.asset.json";
 import classWorkerURL from "./video-worker?worker&url";
+import { tiktokSlideMedia, type TikTokSlideshow } from "./tiktok";
 import { assertLocalVideoSize, videoMergeArgs } from "./video-merge";
 
 export async function mergeBrowserVideo(video: string, audio: string, signal: AbortSignal, progress: (value: number) => void, expectedHeight?: number, expectedWidth?: number): Promise<{ url: string; size: number }> {
@@ -68,6 +69,87 @@ export async function mergeBrowserVideo(video: string, audio: string, signal: Ab
   } finally {
     clearTimeout(timeout);
     signal.removeEventListener("abort", stop);
+    ffmpeg.terminate();
+  }
+}
+export async function renderTikTokSlideshow(
+  slideshow: TikTokSlideshow,
+  signal: AbortSignal,
+  progress: (value: number) => void,
+): Promise<Blob> {
+  const { FFmpeg } = await import("@ffmpeg/ffmpeg");
+  signal.throwIfAborted();
+  const ffmpeg = new FFmpeg();
+  const controller = new AbortController();
+  const stop = () => { controller.abort(); ffmpeg.terminate(); };
+  signal.addEventListener("abort", stop, { once: true });
+  const timeout = setTimeout(stop, 180_000);
+  let total = 0;
+
+  async function readMedia(url: string, kind: "image" | "audio") {
+    const response = await fetch(url, { signal: controller.signal });
+    const type = response.headers.get("Content-Type") || "";
+    if (!response.ok || !response.body || !type.startsWith(kind + "/")) throw new Error("A slideshow source expired. Process the TikTok link again.");
+    const reader = response.body.getReader();
+    const chunks: Uint8Array<ArrayBuffer>[] = [];
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        assertLocalVideoSize(total);
+        chunks.push(new Uint8Array(value));
+      }
+    } catch (error) {
+      await reader.cancel();
+      throw error;
+    }
+    return new Blob(chunks, { type });
+  }
+
+  try {
+    const canvas = new OffscreenCanvas(720, 1280);
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Slideshow rendering is unavailable in this browser.");
+    await ffmpeg.load({ coreURL, wasmURL: wasmAsset.url, classWorkerURL }, { signal: controller.signal });
+    const frames: string[] = [];
+    for (const [index, url] of slideshow.photos.entries()) {
+      const bitmap = await createImageBitmap(await readMedia(tiktokSlideMedia(slideshow.id, "photo", url, index + 1), "image"));
+      const scale = Math.min(canvas.width / bitmap.width, canvas.height / bitmap.height);
+      const width = bitmap.width * scale;
+      const height = bitmap.height * scale;
+      context.fillStyle = "#000";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(bitmap, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
+      bitmap.close();
+      const frame = await canvas.convertToBlob({ type: "image/jpeg", quality: 0.9 });
+      const filename = `slide-${index}.jpg`;
+      await ffmpeg.writeFile(filename, new Uint8Array(await frame.arrayBuffer()), { signal: controller.signal });
+      frames.push(filename);
+      progress(Math.round((index + 1) * 65 / slideshow.photos.length));
+    }
+    const secondsPerSlide = 3;
+    const playlist = frames.map(name => `file '${name}'\nduration ${secondsPerSlide}\n`).join("") + `file '${frames.at(-1)}'\n`;
+    await ffmpeg.writeFile("slides.txt", new TextEncoder().encode(playlist), { signal: controller.signal });
+
+    const args = ["-f", "concat", "-safe", "1", "-i", "slides.txt"];
+    if (slideshow.audio) {
+      const audio = await readMedia(tiktokSlideMedia(slideshow.id, "audio", slideshow.audio), "audio");
+      await ffmpeg.writeFile("sound", new Uint8Array(await audio.arrayBuffer()), { signal: controller.signal });
+      args.push("-i", "sound", "-map", "0:v", "-map", "1:a", "-af", "apad", "-c:a", "aac", "-b:a", "160k");
+    }
+    args.push("-t", String(frames.length * secondsPerSlide), "-vf", "fps=24,format=yuv420p", "-c:v", "libx264", "-preset", "ultrafast", "-movflags", "+faststart", "slideshow.mp4");
+    progress(75);
+    const code = await ffmpeg.exec(args, 120_000, { signal: controller.signal });
+    if (code !== 0) throw new Error("The slideshow could not be rendered. Try downloading the photos individually.");
+    const output = await ffmpeg.readFile("slideshow.mp4", "binary", { signal: controller.signal });
+    if (typeof output === "string" || !output.byteLength) throw new Error("The slideshow video is empty.");
+    progress(100);
+    return new Blob([new Uint8Array(output)], { type: "video/mp4" });
+  } finally {
+    clearTimeout(timeout);
+    signal.removeEventListener("abort", stop);
+    controller.abort();
     ffmpeg.terminate();
   }
 }

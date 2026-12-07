@@ -20,14 +20,21 @@ it("resolves a public video when Tikwm returns images: null", async () => {
   expect(result.play).toBe("https://v19.tiktokcdn-us.com/video.mp4");
 });
 
-it("still rejects photo posts with a nonempty images array", async () => {
+it("returns slideshow photos and original audio for a photo post", async () => {
   globalThis.fetch = Object.assign(async () => Response.json({
     code: 0,
     data: {
       id: "7699541575289834760",
       images: ["https://www.tikwm.com/photo.jpg"],
-      play: "https://v19.tiktokcdn-us.com/video.mp4",
+      music: "https://v19.tiktokcdn-us.com/original.m4a",
     },
   }), { preconnect: originalFetch.preconnect });
-  await expect(getTikTokVideo("https://www.tiktok.com/@name/video/7699541575289834760")).rejects.toThrow("Photo posts");
+  const result = await getTikTokVideo("https://www.tiktok.com/@name/photo/7699541575289834760");
+  expect(result).toEqual({ slideshow: {
+    id: "7699541575289834760",
+    title: "TikTok slideshow",
+    author: "",
+    photos: ["https://www.tikwm.com/photo.jpg"],
+    audio: "https://v19.tiktokcdn-us.com/original.m4a",
+  } });
 });

@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { isTikTokMediaUrl } from "@/lib/tiktok";
 import { downloadFailure } from "@/lib/download-response";
 
 export const Route = createFileRoute("/api/public/tiktok-download")({
@@ -6,7 +7,9 @@ export const Route = createFileRoute("/api/public/tiktok-download")({
     const query = new URL(request.url).searchParams;
     const id = query.get("id");
     const variant = query.get("variant");
-    if (!id || !/^\d{10,25}$/.test(id) || !["video", "watermark", "thumbnail"].includes(variant || "")) return downloadFailure(request, "Invalid video download request.", 400);
+    if (!id || !/^\d{10,25}$/.test(id)) return downloadFailure(request, "Invalid TikTok download request.", 400);
+    if (variant === "photo" || variant === "audio") return downloadSlideMedia(request, query, id, variant);
+    if (variant !== "video" && variant !== "watermark" && variant !== "thumbnail") return downloadFailure(request, "Invalid video download request.", 400);
     try {
       const { getTikTokVideo, pullTikTokMedia } = await import("@/lib/tiktok.server");
       const thumbnail = variant === "thumbnail";
@@ -29,3 +32,36 @@ export const Route = createFileRoute("/api/public/tiktok-download")({
     } catch { return downloadFailure(request, "Unable to retrieve the TikTok video. Please try again shortly."); }
   } } },
 });
+
+async function downloadSlideMedia(request: Request, query: URLSearchParams, id: string, variant: "photo" | "audio") {
+  const target = query.get("url") || "";
+  const index = query.get("index") || "";
+  if (target.length > 4096 || !isTikTokMediaUrl(target) || (variant === "photo" && !/^([1-9]|[12]\d|3[0-5])$/.test(index))) {
+    return downloadFailure(request, "Invalid TikTok slideshow media.", 400);
+  }
+  try {
+    const { pullTikTokMedia } = await import("@/lib/tiktok.server");
+    const upstream = await pullTikTokMedia(target, null, true);
+    const type = (upstream?.headers.get("content-type") || "").split(";")[0]?.toLowerCase();
+    const extensions: Record<string, string> = variant === "photo"
+      ? { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/avif": "avif" }
+      : { "audio/mpeg": "mp3", "audio/mp3": "mp3", "audio/mp4": "m4a", "audio/aac": "aac", "audio/ogg": "ogg", "audio/wav": "wav" };
+    const ext = type ? extensions[type] : undefined;
+    if (!upstream?.ok || !upstream.body || !ext) {
+      await upstream?.body?.cancel();
+      return downloadFailure(request, "The slideshow media may have expired. Process the TikTok link again.");
+    }
+    const name = variant === "photo" ? `slide-${index}` : "audio";
+    const headers = new Headers({
+      "Content-Type": type!,
+      "Content-Disposition": `attachment; filename="tiktok-${id}-${name}.${ext}"`,
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+    });
+    const length = upstream.headers.get("content-length");
+    if (length) headers.set("Content-Length", length);
+    return new Response(upstream.body, { headers });
+  } catch {
+    return downloadFailure(request, "Unable to download TikTok slideshow media. Please try again.");
+  }
+}
