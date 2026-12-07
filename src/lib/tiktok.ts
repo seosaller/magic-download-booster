@@ -73,3 +73,22 @@ export async function resolveTikTokInBrowser(url: string): Promise<TikTokVideo |
     return { id: data.id, title: text(data.title) || "TikTok video", author: text(data.author?.nickname), cover: isTikTokMediaUrl(text(data.cover)) ? text(data.cover) : "", size: num(data.size), watermarkSize: num(data.wm_size), watermark: isTikTokMediaUrl(text(data.wmplay)), source: data.play };
   } catch { return null; }
 }
+
+export const tiktokToolCopy = {
+  en: {
+    slideshow: { title: "TikTok Slideshow Downloader", intro: "Paste a public TikTok photo post to download individual photos or create an MP4 slideshow." },
+    mp3: { title: "TikTok MP3 Downloader", intro: "Paste a public TikTok video link and choose the MP3 option to save its original sound." },
+  },
+  vi: {
+    slideshow: { title: "Trình tải ảnh TikTok", intro: "Dán liên kết bài đăng ảnh TikTok công khai để tải từng ảnh hoặc tạo trình chiếu MP4." },
+    mp3: { title: "Trình tải MP3 TikTok", intro: "Dán liên kết video TikTok công khai và chọn MP3 để lưu âm thanh gốc." },
+  },
+  pt: {
+    slideshow: { title: "Baixar slideshows do TikTok", intro: "Cole o link de um post público de fotos do TikTok para baixar cada imagem ou criar um MP4." },
+    mp3: { title: "Baixar MP3 do TikTok", intro: "Cole o link de um vídeo público do TikTok e escolha MP3 para salvar o áudio original." },
+  },
+  id: {
+    slideshow: { title: "Pengunduh Slideshow TikTok", intro: "Tempel tautan foto TikTok publik untuk mengunduh setiap foto atau membuat slideshow MP4." },
+    mp3: { title: "Pengunduh MP3 TikTok", intro: "Tempel tautan video TikTok publik dan pilih MP3 untuk menyimpan audio asli." },
+  },
+} as const;

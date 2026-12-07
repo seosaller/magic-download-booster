@@ -8,17 +8,8 @@ import vietnamFlag from "flag-icons/flags/4x3/vn.svg";
 import usaFlag from "flag-icons/flags/4x3/us.svg";
 import brazilFlag from "flag-icons/flags/4x3/br.svg";
 import indonesiaFlag from "flag-icons/flags/4x3/id.svg";
-import { tiktokPaths } from "@/lib/tiktok";
-import { socialPaths, socialPlatforms, socialPlatformFromPath } from "@/lib/social";
-
-const pages = [
-  { to: "/facebook-reels-downloader", label: "Reels Downloader" },
-  { to: "/about", label: "About" },
-  { to: "/help", label: "Help" },
-  { to: "/privacy", label: "Privacy" },
-  { to: "/terms", label: "Terms" },
-  { to: "/contact", label: "Contact" },
-] as const;
+import { tiktokCopy, tiktokPaths, tiktokToolCopy } from "@/lib/tiktok";
+import { socialCopy, socialPaths, socialPlatforms, socialPlatformFromPath } from "@/lib/social";
 
 const languageFlags = { vi: vietnamFlag, en: usaFlag, pt: brazilFlag, id: indonesiaFlag };
 
@@ -69,12 +60,33 @@ export function SiteFooter() {
   const pathname = useRouterState({ select: state => state.location.pathname });
   const language = languageFromPath(pathname);
   const t = copy[language];
-  const labels = [t.reelsTitle, t.about, t.help, t.privacy, t.terms, t.contact];
+  const paths = languagePaths[language];
+  const tools = [
+    { to: paths.home, label: t.videoTitle },
+    { to: paths.reels, label: t.reelsTitle },
+    { to: tiktokPaths[language], label: tiktokCopy[language].title },
+    { to: tiktokPaths[language], hash: "slideshow", label: tiktokToolCopy[language].slideshow.title },
+    { to: tiktokPaths[language], hash: "mp3", label: tiktokToolCopy[language].mp3.title },
+    ...socialPlatforms.map(platform => ({ to: socialPaths[language][platform], label: socialCopy(language, platform).title })),
+  ];
+  const info = [
+    { to: "/about", label: t.about },
+    { to: "/help", label: t.help },
+    { to: "/privacy", label: t.privacy },
+    { to: "/terms", label: t.terms },
+    { to: "/contact", label: t.contact },
+  ] as const;
+  const linkClass = "h-auto min-h-11 min-w-0 whitespace-normal break-words px-2 py-2 text-background hover:bg-background/10 hover:text-background data-[status=active]:underline";
   return <footer className="mt-auto bg-foreground px-4 py-8 text-center text-sm text-background">
-    <nav aria-label="Footer navigation" className="mx-auto mb-4 grid max-w-3xl grid-cols-2 gap-x-2 gap-y-1 sm:grid-cols-3 lg:flex lg:flex-wrap lg:justify-center">
-      <Button asChild variant="ghost" className="min-h-11 text-background hover:bg-background/10 hover:text-background data-[status=active]:underline"><Link to={tiktokPaths[language]} activeOptions={{ exact: true }}>TikTok</Link></Button>
-      {socialPlatforms.map(platform => <Button asChild key={platform} variant="ghost" className="min-h-11 text-background hover:bg-background/10 hover:text-background data-[status=active]:underline"><Link to={socialPaths[language][platform]} activeOptions={{ exact: true }}>{platform === "twitter" ? "Twitter/X" : platform === "douyin" ? "Douyin" : "Threads"}</Link></Button>)}
-      {pages.map((page, i) => <Button asChild variant="ghost" key={page.to} className="h-auto min-h-11 min-w-0 whitespace-normal text-background transition hover:bg-background/10 hover:text-background active:scale-[0.96] data-[status=active]:bg-background/15 data-[status=active]:font-semibold data-[status=active]:underline data-[status=active]:underline-offset-4"><Link to={i === 0 ? languagePaths[language].reels : page.to} activeOptions={{ exact: true }}>{labels[i]}</Link></Button>)}
+    <nav aria-label="Footer navigation" className="mx-auto mb-3 grid max-w-5xl grid-cols-2 gap-x-2 sm:grid-cols-3 lg:grid-cols-4">
+      {tools.map(tool => <Button asChild variant="ghost" key={tool.to + (tool.hash ?? "")} className={linkClass}>
+        <Link to={tool.to} hash={tool.hash} activeOptions={{ exact: true, includeHash: true }}>{tool.label}</Link>
+      </Button>)}
+    </nav>
+    <nav aria-label="Site information and policies" className="mx-auto mb-4 flex max-w-3xl flex-wrap justify-center gap-x-2 border-t border-background/20 pt-3">
+      {info.map(page => <Button asChild variant="ghost" key={page.to} className={linkClass}>
+        <Link to={page.to} activeOptions={{ exact: true }}>{page.label}</Link>
+      </Button>)}
     </nav>
     <p>© {new Date().getFullYear()} FB Download Hub</p>
     <p className="mt-2 text-background/70">{t.rights}</p>

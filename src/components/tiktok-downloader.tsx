@@ -1,10 +1,21 @@
+import { useEffect, useState } from "react";
+import { useRouterState } from "@tanstack/react-router";
 import { DownloaderPage } from "@/components/downloader-page";
-import { tiktokCopy } from "@/lib/tiktok";
+import { tiktokCopy, tiktokToolCopy } from "@/lib/tiktok";
 import type { Language } from "@/lib/i18n";
 
 export function TikTokDownloader({ language }: { language: Language }) {
   const text = tiktokCopy[language];
-  return <DownloaderPage language={language} title={text.title} intro={text.intro} placeholder={text.placeholder}>
+  const hash = useRouterState({ select: state => state.location.hash });
+  const [tool, setTool] = useState<"slideshow" | "mp3" | null>(null);
+  useEffect(() => {
+    setTool(hash === "slideshow" || hash === "mp3" ? hash : null);
+  }, [hash]);
+  const heading = tool ? tiktokToolCopy[language][tool] : text;
+  return <div className="relative">
+    <span id="slideshow" className="absolute top-0" />
+    <span id="mp3" className="absolute top-0" />
+    <DownloaderPage language={language} title={heading.title} intro={heading.intro} placeholder={text.placeholder}>
     <div className="download-content mx-auto max-w-5xl">
       <section className="py-8 sm:py-10 lg:py-16">
         <h2 className="text-center text-2xl font-bold">{text.how}</h2>
@@ -21,5 +32,6 @@ export function TikTokDownloader({ language }: { language: Language }) {
         <details className="mt-5"><summary className="cursor-pointer py-3 font-semibold">{text.question}</summary><p className="pb-3 text-sm leading-6 text-muted-foreground">{text.answer}</p></details>
       </section>
     </div>
-  </DownloaderPage>;
+    </DownloaderPage>
+  </div>;
 }
