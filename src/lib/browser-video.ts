@@ -109,22 +109,37 @@ export async function renderTikTokSlideshow(
 
   try {
     progress(2);
-    const canvas = new OffscreenCanvas(720, 1280);
+    const canvas = document.createElement("canvas");
+    canvas.width = 720;
+    canvas.height = 1280;
     const context = canvas.getContext("2d");
     if (!context) throw new Error("Slideshow rendering is unavailable in this browser.");
     await ffmpeg.load({ coreURL, wasmURL: wasmAsset.url, classWorkerURL }, { signal: controller.signal });
     progress(10);
     const frames: string[] = [];
     for (const [index, url] of slideshow.photos.entries()) {
-      const bitmap = await createImageBitmap(await readMedia(tiktokSlideMedia(slideshow.id, "photo", url, index + 1), "image"));
-      const scale = Math.min(canvas.width / bitmap.width, canvas.height / bitmap.height);
-      const width = bitmap.width * scale;
-      const height = bitmap.height * scale;
-      context.fillStyle = "#000";
-      context.fillRect(0, 0, canvas.width, canvas.height);
-      context.drawImage(bitmap, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
-      bitmap.close();
-      const frame = await canvas.convertToBlob({ type: "image/jpeg", quality: 0.9 });
+      const photo = await readMedia(tiktokSlideMedia(slideshow.id, "photo", url, index + 1), "image");
+      const photoUrl = URL.createObjectURL(photo);
+      try {
+        const image = new Image();
+        image.src = photoUrl;
+        await image.decode();
+        controller.signal.throwIfAborted();
+        const scale = Math.min(canvas.width / image.naturalWidth, canvas.height / image.naturalHeight);
+        const width = image.naturalWidth * scale;
+        const height = image.naturalHeight * scale;
+        context.fillStyle = "#000";
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(image, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
+      } finally {
+        URL.revokeObjectURL(photoUrl);
+      }
+      const frame = await new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob(blob => {
+          if (blob) resolve(blob);
+          else reject(new Error("Unable to prepare the slideshow photo."));
+        }, "image/jpeg", 0.9);
+      });
       const filename = `slide-${index}.jpg`;
       await ffmpeg.writeFile(filename, new Uint8Array(await frame.arrayBuffer()), { signal: controller.signal });
       frames.push(filename);

@@ -1,10 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import { Download, Film, LoaderCircle, Music2 } from "lucide-react";
+import { Download, Film, LoaderCircle, Music2, Share2 } from "lucide-react";
 import { DownloadButton } from "@/components/download-button";
 import { Button } from "@/components/ui/button";
 import { renderTikTokSlideshow } from "@/lib/browser-video";
 import { tiktokSlideMedia, type TikTokSlideshow } from "@/lib/tiktok";
 import type { Language } from "@/lib/i18n";
+
+const shareLabels = {
+  en: "Share or save MP4",
+  vi: "Chia sẻ hoặc lưu MP4",
+  pt: "Compartilhar ou salvar MP4",
+  id: "Bagikan atau simpan MP4",
+};
 
 const labels = {
   en: { photos: "Slideshow photos", photo: "Photo", audio: "Download original audio", render: "Create MP4 slideshow", mp4: "Download MP4 slideshow", working: "Creating MP4", failure: "Unable to create the MP4. Try processing the link again." },
@@ -19,6 +26,7 @@ export function TikTokSlideshowResult({ slideshow, language }: { slideshow: TikT
   const [progress, setProgress] = useState<number | null>(null);
   const [video, setVideo] = useState("");
   const [error, setError] = useState("");
+  const [shareFile, setShareFile] = useState<File | null>(null);
   const output = useRef("");
   const running = useRef<AbortController | null>(null);
   useEffect(() => () => {
@@ -37,9 +45,15 @@ export function TikTokSlideshowResult({ slideshow, language }: { slideshow: TikT
       if (controller.signal.aborted) return;
       output.current = URL.createObjectURL(file);
       setVideo(output.current);
+      const nativeShare = navigator;
+      if (typeof nativeShare.share === "function" && typeof nativeShare.canShare === "function") {
+        const mp4 = new File([file], filename, { type: "video/mp4" });
+        if (nativeShare.canShare({ files: [mp4] })) setShareFile(mp4);
+      }
       const link = document.createElement("a");
       link.href = output.current;
       link.download = filename;
+      link.hidden = true;
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -51,25 +65,39 @@ export function TikTokSlideshowResult({ slideshow, language }: { slideshow: TikT
     }
   }
 
+  async function shareVideo() {
+    if (!shareFile) return;
+    try {
+      await navigator.share({ files: [shareFile] });
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === "AbortError")) setShareFile(null);
+    }
+  }
+
   return (
     <section className="space-y-5">
       <header className="min-w-0">
         <h2 className="line-clamp-2 break-words text-base font-semibold">{slideshow.title}</h2>
         {slideshow.author && <p className="mt-1 text-sm text-muted-foreground">{slideshow.author}</p>}
       </header>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid min-w-0 gap-2 sm:grid-cols-2">
         {video ? (
-          <DownloadButton language={language} href={video} filename={filename} className="min-h-11 whitespace-normal">
+          <DownloadButton language={language} href={video} filename={filename} className="h-auto min-h-11 min-w-0 w-full whitespace-normal break-words py-2.5 text-center">
             <Download />{text.mp4}
           </DownloadButton>
         ) : (
-          <Button disabled={progress !== null} onClick={() => void createVideo()} className="min-h-11 whitespace-normal">
+          <Button disabled={progress !== null} onClick={() => void createVideo()} className="h-auto min-h-11 min-w-0 w-full whitespace-normal break-words py-2.5 text-center">
             {progress === null ? <Film /> : <LoaderCircle className="animate-spin" />}
             {progress === null ? text.render : `${text.working} · ${progress}%`}
           </Button>
         )}
+        {shareFile && (
+          <Button variant="outline" onClick={() => void shareVideo()} className="h-auto min-h-11 min-w-0 w-full whitespace-normal py-2.5 text-center">
+            <Share2 />{shareLabels[language]}
+          </Button>
+        )}
         {slideshow.audio && (
-          <DownloadButton variant="outline" language={language} href={tiktokSlideMedia(slideshow.id, "audio", slideshow.audio)} className="min-h-11 whitespace-normal">
+          <DownloadButton variant="outline" language={language} href={tiktokSlideMedia(slideshow.id, "audio", slideshow.audio)} className="h-auto min-h-11 min-w-0 w-full whitespace-normal break-words py-2.5 text-center">
             <Music2 />{text.audio}
           </DownloadButton>
         )}
@@ -77,7 +105,7 @@ export function TikTokSlideshowResult({ slideshow, language }: { slideshow: TikT
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <div>
         <h3 className="mb-3 text-sm font-semibold">{text.photos} ({slideshow.photos.length})</h3>
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
           {slideshow.photos.map((url, index) => {
             const href = tiktokSlideMedia(slideshow.id, "photo", url, index + 1);
             const title = `${text.photo} ${index + 1}`;
@@ -85,7 +113,7 @@ export function TikTokSlideshowResult({ slideshow, language }: { slideshow: TikT
               <li key={index} className="min-w-0 overflow-hidden rounded-xl border border-border bg-muted/30">
                 <img src={href} alt={title} loading={index < 2 ? "eager" : "lazy"} className="aspect-[4/5] w-full bg-muted object-contain" />
                 <div className="p-2">
-                  <DownloadButton language={language} href={href} variant="outline" className="min-h-10 w-full px-2">
+                  <DownloadButton language={language} href={href} variant="outline" className="h-auto min-h-11 w-full whitespace-normal px-2 py-2 text-center">
                     <Download />{title}
                   </DownloadButton>
                 </div>
