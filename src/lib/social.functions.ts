@@ -5,6 +5,10 @@ export const fetchSocialVideo = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => socialRequestSchema.parse(input))
   .handler(async ({ data }) => {
     try {
+      if (data.platform === "twitter") {
+        const { getTwitterVideo } = await import("./twitter-video.server");
+        return { ok: true as const, videos: [await getTwitterVideo(data.url)], warning: "" };
+      }
       const { extractGenDownload } = await import("./gendownload.server");
       let url = data.url;
       if (data.platform === "threads") {

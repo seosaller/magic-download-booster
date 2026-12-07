@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
-import { Link, useRouterState } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { DownloaderPage } from "@/components/downloader-page";
-import { tiktokCopy, tiktokToolCopy } from "@/lib/tiktok";
+import { tiktokCopy, tiktokSlideshowPaths, tiktokToolCopy } from "@/lib/tiktok";
 import { languagePaths, copy, type Language } from "@/lib/i18n";
 import { Film, Images, Music2, CircleHelp } from "lucide-react";
 import { tiktokGuide } from "@/lib/tiktok-guide";
 
-export function TikTokDownloader({ language }: { language: Language }) {
+export function TikTokDownloader({ language, mode }: { language: Language; mode?: "slideshow" }) {
   const text = tiktokCopy[language];
   const guide = tiktokGuide[language];
   const formatCards = [
@@ -14,11 +14,16 @@ export function TikTokDownloader({ language }: { language: Language }) {
     { icon: Images, title: tiktokToolCopy[language].slideshow.title },
     { icon: Music2, title: tiktokToolCopy[language].mp3.title },
   ];
+  const navigate = useNavigate();
   const hash = useRouterState({ select: state => state.location.hash });
-  const [tool, setTool] = useState<"slideshow" | "mp3" | null>(null);
+  const [legacyTool, setLegacyTool] = useState<"slideshow" | "mp3" | null>(null);
   useEffect(() => {
-    setTool(hash === "slideshow" || hash === "mp3" ? hash : null);
-  }, [hash]);
+    if (!mode && hash === "slideshow") {
+      void navigate({ to: tiktokSlideshowPaths[language], replace: true });
+    }
+    setLegacyTool(hash === "slideshow" || hash === "mp3" ? hash : null);
+  }, [hash, language, mode, navigate]);
+  const tool = mode ?? legacyTool;
   const heading = tool ? tiktokToolCopy[language][tool] : text;
   return <div className="relative">
     <span id="slideshow" className="absolute top-0" />

@@ -7,7 +7,7 @@
 - [Facebook Video Downloader](https://magic-download-booster.lovable.app/en): Save public Facebook videos in available quality or convert their original sound to MP3.
 - [Facebook Reels Downloader](https://magic-download-booster.lovable.app/en/facebook-reels-downloader): Download available public Facebook Reel files.
 - [TikTok Video Downloader](https://magic-download-booster.lovable.app/en/tiktok-downloader): Save public TikTok videos, photos and supported audio.
-- [TikTok Slideshow Downloader](https://magic-download-booster.lovable.app/en/tiktok-downloader#slideshow): Save photos individually or create an MP4 slideshow with the full original audio when available.
+- [TikTok Slideshow Downloader](https://magic-download-booster.lovable.app/en/tiktok-slideshow-downloader): Save photos individually or create an MP4 slideshow with the full original audio when available.
 - [TikTok MP3 Downloader](https://magic-download-booster.lovable.app/en/tiktok-downloader#mp3): Convert the original sound from a supported public TikTok video to MP3.
 - [Douyin Video Downloader](https://magic-download-booster.lovable.app/en/douyin-downloader): Save supported public Douyin videos.
 - [Twitter/X Video Downloader](https://magic-download-booster.lovable.app/en/twitter-downloader): Save supported public videos from X posts.

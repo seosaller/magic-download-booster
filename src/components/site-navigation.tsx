@@ -8,7 +8,7 @@ import vietnamFlag from "flag-icons/flags/4x3/vn.svg";
 import usaFlag from "flag-icons/flags/4x3/us.svg";
 import brazilFlag from "flag-icons/flags/4x3/br.svg";
 import indonesiaFlag from "flag-icons/flags/4x3/id.svg";
-import { tiktokCopy, tiktokPaths, tiktokToolCopy } from "@/lib/tiktok";
+import { tiktokCopy, tiktokPaths, tiktokSlideshowPaths, tiktokToolCopy } from "@/lib/tiktok";
 import { socialCopy, socialPaths, socialPlatforms, socialPlatformFromPath } from "@/lib/social";
 
 const languageFlags = { vi: vietnamFlag, en: usaFlag, pt: brazilFlag, id: indonesiaFlag };
@@ -30,6 +30,7 @@ export function SiteHeader() {
   const t = copy[language];
   const paths = languagePaths[language];
   const isReels = pathname.endsWith('/facebook-reels-downloader');
+  const isSlideshow = pathname.endsWith('/tiktok-slideshow-downloader');
   const isTikTok = pathname.endsWith('/tiktok-downloader');
   const socialPlatform = socialPlatformFromPath(pathname);
   return <header className="bg-card shadow-sm">
@@ -42,7 +43,7 @@ export function SiteHeader() {
       </Button>
       <div className="justify-self-end lg:col-start-3 lg:row-start-1" onPointerEnter={event => { if (event.pointerType === "mouse") { keepLanguageOpen(); setLanguageOpen(true); } }} onPointerLeave={event => { if (event.pointerType === "mouse") closeLanguageSoon(); }}>
         <DropdownMenu modal={false} open={languageOpen} onOpenChange={open => { keepLanguageOpen(); setLanguageOpen(open); }}><DropdownMenuTrigger asChild><Button variant="outline" className="h-9 gap-1.5 px-2 text-foreground sm:px-3" aria-label={t.language} title={t.language}><img src={languageFlags[language]} alt="" aria-hidden="true" className="h-[18px] w-6 shrink-0 rounded-sm object-cover" /><span className="hidden sm:inline">{languageNames[language]}</span><span className="sm:hidden">{language.toUpperCase()}</span><ChevronDown className={`size-3 transition-transform motion-reduce:transition-none ${languageOpen ? "rotate-180" : ""}`} /></Button></DropdownMenuTrigger><DropdownMenuContent align="end" sideOffset={5} className="w-52 p-1.5" onPointerEnter={keepLanguageOpen} onPointerLeave={event => { if (event.pointerType === "mouse") closeLanguageSoon(); }}>
-          {languages.map(code => <DropdownMenuItem asChild key={code}><Link to={socialPlatform ? socialPaths[code][socialPlatform] : isTikTok ? tiktokPaths[code] : isReels ? languagePaths[code].reels : languagePaths[code].home} onClick={() => { setMenuOpen(false); setLanguageOpen(false); }} lang={code} className={`flex min-h-11 items-center gap-2.5 px-2 text-sm ${code === language ? "font-semibold text-primary" : "text-foreground"}`}><img src={languageFlags[code]} alt="" aria-hidden="true" className="h-[18px] w-6 shrink-0 rounded-sm object-cover" /><span className="flex-1">{languageNames[code]}{code === "pt" ? " (Brasil)" : ""}</span>{code === language && <Check className="size-4 text-primary" />}</Link></DropdownMenuItem>)}
+          {languages.map(code => <DropdownMenuItem asChild key={code}><Link to={socialPlatform ? socialPaths[code][socialPlatform] : isSlideshow ? tiktokSlideshowPaths[code] : isTikTok ? tiktokPaths[code] : isReels ? languagePaths[code].reels : languagePaths[code].home} onClick={() => { setMenuOpen(false); setLanguageOpen(false); }} lang={code} className={`flex min-h-11 items-center gap-2.5 px-2 text-sm ${code === language ? "font-semibold text-primary" : "text-foreground"}`}><img src={languageFlags[code]} alt="" aria-hidden="true" className="h-[18px] w-6 shrink-0 rounded-sm object-cover" /><span className="flex-1">{languageNames[code]}{code === "pt" ? " (Brasil)" : ""}</span>{code === language && <Check className="size-4 text-primary" />}</Link></DropdownMenuItem>)}
         </DropdownMenuContent></DropdownMenu>
       </div>
       <div id="header-menu" className={`${menuOpen ? "grid" : "hidden"} col-span-3 min-w-0 gap-2 pt-4 lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:flex lg:items-center lg:justify-center lg:gap-1 lg:pt-0`}>
@@ -65,7 +66,7 @@ export function SiteFooter() {
     { to: paths.home, label: t.videoTitle },
     { to: paths.reels, label: t.reelsTitle },
     { to: tiktokPaths[language], label: tiktokCopy[language].title },
-    { to: tiktokPaths[language], hash: "slideshow", label: tiktokToolCopy[language].slideshow.title },
+    { to: tiktokSlideshowPaths[language], label: tiktokToolCopy[language].slideshow.title },
     { to: tiktokPaths[language], hash: "mp3", label: tiktokToolCopy[language].mp3.title },
     ...socialPlatforms.map(platform => ({ to: socialPaths[language][platform], label: socialCopy(language, platform).title })),
   ];

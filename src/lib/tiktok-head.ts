@@ -1,14 +1,17 @@
-import { tiktokCopy, tiktokPaths } from "./tiktok";
+import { tiktokCopy, tiktokPaths, tiktokSlideshowPaths, tiktokToolCopy } from "./tiktok";
 import { languages, type Language } from "./i18n";
 import { tiktokGuide } from "./tiktok-guide";
 
 const origin = "https://magic-download-booster.lovable.app";
 
-export function tiktokHead(language: Language) {
-  const { title: name } = tiktokCopy[language];
-  const { description, faqs } = tiktokGuide[language];
+export function tiktokHead(language: Language, mode?: "slideshow") {
+  const slideshow = mode === "slideshow";
+  const paths = slideshow ? tiktokSlideshowPaths : tiktokPaths;
+  const name = slideshow ? tiktokToolCopy[language].slideshow.title : tiktokCopy[language].title;
+  const description = slideshow ? tiktokToolCopy[language].slideshow.intro : tiktokGuide[language].description;
+  const { faqs } = tiktokGuide[language];
   const title = `${name} — Download Hub`;
-  const url = origin + tiktokPaths[language];
+  const url = origin + paths[language];
   return {
     meta: [
       { title },
@@ -35,8 +38,8 @@ export function tiktokHead(language: Language) {
     ],
     links: [
       { rel: "canonical", href: url },
-      ...languages.map(code => ({ rel: "alternate", hrefLang: code, href: origin + tiktokPaths[code] })),
-      { rel: "alternate", hrefLang: "x-default", href: origin + tiktokPaths.vi },
+      ...languages.map(code => ({ rel: "alternate", hrefLang: code, href: origin + paths[code] })),
+      { rel: "alternate", hrefLang: "x-default", href: origin + paths.vi },
     ],
   };
 }

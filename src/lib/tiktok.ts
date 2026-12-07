@@ -14,6 +14,12 @@ export function tiktokLinkError(value: string) {
   return parsed.success ? "" : parsed.error.issues[0]?.message ?? "Please check your TikTok video link.";
 }
 export const tiktokPaths = { vi: "/tiktok-downloader", en: "/en/tiktok-downloader", pt: "/pt/tiktok-downloader", id: "/id/tiktok-downloader" } as const;
+export const tiktokSlideshowPaths = {
+  vi: "/tiktok-slideshow-downloader",
+  en: "/en/tiktok-slideshow-downloader",
+  pt: "/pt/tiktok-slideshow-downloader",
+  id: "/id/tiktok-slideshow-downloader",
+} as const;
 export const tiktokCopy = {
   en: { title: "TikTok Video Downloader", intro: "Save public TikTok videos with their original sound in the available quality.", placeholder: "Paste a TikTok video or photo link…", video: "Download Video", watermark: "Download with watermark", how: "How to download TikTok videos", steps: ["Open a public TikTok video", "Copy its link from Share", "Paste the link above", "Choose your video download"], note: "Public video links are processed by the Tikwm service, including a direct request from your browser when needed. Private, deleted and LIVE posts are not supported. Only save content you own or have permission to download.", ready: "Your video is ready", faq: "TikTok download questions", question: "Is every video available in HD?", answer: "Quality depends on the original video and the available source. We do not upscale videos or label them 1080p or 4K without verification." },
   vi: { title: "Trình tải video TikTok", intro: "Lưu video TikTok công khai cùng âm thanh gốc với chất lượng có sẵn.", placeholder: "Dán liên kết video hoặc ảnh TikTok…", video: "Tải video", watermark: "Tải video có watermark", how: "Cách tải video TikTok", steps: ["Mở video TikTok công khai", "Sao chép liên kết từ Chia sẻ", "Dán liên kết ở trên", "Chọn video để tải xuống"], note: "Liên kết video công khai được xử lý qua dịch vụ Tikwm, kể cả yêu cầu trực tiếp từ trình duyệt của bạn khi cần. Không hỗ trợ video riêng tư, đã xóa và LIVE. Chỉ tải nội dung bạn sở hữu hoặc được phép lưu.", ready: "Video đã sẵn sàng", faq: "Câu hỏi về tải TikTok", question: "Mọi video đều có chất lượng HD không?", answer: "Chất lượng phụ thuộc vào video gốc và nguồn có sẵn. Chúng tôi không nâng độ phân giải hoặc gắn nhãn 1080p hay 4K khi chưa xác minh." },
