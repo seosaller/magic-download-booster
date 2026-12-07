@@ -108,10 +108,12 @@ export async function renderTikTokSlideshow(
   }
 
   try {
+    progress(2);
     const canvas = new OffscreenCanvas(720, 1280);
     const context = canvas.getContext("2d");
     if (!context) throw new Error("Slideshow rendering is unavailable in this browser.");
     await ffmpeg.load({ coreURL, wasmURL: wasmAsset.url, classWorkerURL }, { signal: controller.signal });
+    progress(10);
     const frames: string[] = [];
     for (const [index, url] of slideshow.photos.entries()) {
       const bitmap = await createImageBitmap(await readMedia(tiktokSlideMedia(slideshow.id, "photo", url, index + 1), "image"));
@@ -126,7 +128,7 @@ export async function renderTikTokSlideshow(
       const filename = `slide-${index}.jpg`;
       await ffmpeg.writeFile(filename, new Uint8Array(await frame.arrayBuffer()), { signal: controller.signal });
       frames.push(filename);
-      progress(Math.round((index + 1) * 65 / slideshow.photos.length));
+      progress(10 + Math.round((index + 1) * 55 / slideshow.photos.length));
     }
     let duration = frames.length * 3;
     const args = ["-f", "concat", "-safe", "1", "-i", "slides.txt"];
@@ -152,9 +154,17 @@ export async function renderTikTokSlideshow(
     await ffmpeg.writeFile("slides.txt", new TextEncoder().encode(playlist), { signal: controller.signal });
 
     // Extend the last frame through any rounding at the video frame boundary.
-    args.push("-t", duration.toFixed(6), "-vf", "fps=24,tpad=stop_mode=clone:stop_duration=1,format=yuv420p",
+    args.push("-t", duration.toFixed(6), "-vf", "fps=12,tpad=stop_mode=clone:stop_duration=1,format=yuv420p",
       "-c:v", "libx264", "-preset", "ultrafast", "-movflags", "+faststart", "slideshow.mp4");
     progress(75);
+    let reported = 75;
+    ffmpeg.on("progress", ({ time }) => {
+      const percent = Math.min(99, 75 + Math.floor(25 * time / (duration * 1_000_000)));
+      if (percent > reported) {
+        reported = percent;
+        progress(percent);
+      }
+    });
     const code = await ffmpeg.exec(args, 120_000, { signal: controller.signal });
     if (code !== 0) throw new Error("The slideshow could not be rendered. Try downloading the photos individually.");
     const output = await ffmpeg.readFile("slideshow.mp4", "binary", { signal: controller.signal });

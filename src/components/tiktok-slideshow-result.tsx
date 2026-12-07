@@ -15,6 +15,7 @@ const labels = {
 
 export function TikTokSlideshowResult({ slideshow, language }: { slideshow: TikTokSlideshow; language: Language }) {
   const text = labels[language];
+  const filename = `tiktok-${slideshow.id}-slideshow.mp4`;
   const [progress, setProgress] = useState<number | null>(null);
   const [video, setVideo] = useState("");
   const [error, setError] = useState("");
@@ -36,6 +37,12 @@ export function TikTokSlideshowResult({ slideshow, language }: { slideshow: TikT
       if (controller.signal.aborted) return;
       output.current = URL.createObjectURL(file);
       setVideo(output.current);
+      const link = document.createElement("a");
+      link.href = output.current;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
     } catch {
       if (!controller.signal.aborted) setError(text.failure);
     } finally {
@@ -52,7 +59,7 @@ export function TikTokSlideshowResult({ slideshow, language }: { slideshow: TikT
       </header>
       <div className="grid gap-2 sm:grid-cols-2">
         {video ? (
-          <DownloadButton language={language} href={video} filename={`tiktok-${slideshow.id}-slideshow.mp4`} className="min-h-11 whitespace-normal">
+          <DownloadButton language={language} href={video} filename={filename} className="min-h-11 whitespace-normal">
             <Download />{text.mp4}
           </DownloadButton>
         ) : (
