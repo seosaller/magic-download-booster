@@ -32,7 +32,7 @@ export function SiteHeader() {
   const isReels = pathname.endsWith('/facebook-reels-downloader');
   const isTikTok = pathname.endsWith('/tiktok-downloader');
   const socialPlatform = socialPlatformFromPath(pathname);
-  return <header className="border-t-4 border-primary bg-card shadow-sm">
+  return <header className="bg-card shadow-sm">
     <nav aria-label="Main navigation" onKeyDown={event => { if (event.key === "Escape") setMenuOpen(false); }} className="container mx-auto grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 px-4 py-4 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
       <Button asChild variant="ghost" className="h-auto min-w-0 justify-self-start gap-2 p-0 text-lg font-bold hover:bg-transparent data-[status=active]:text-primary">
         <Link to={paths.home} activeOptions={{ exact: true }} onClick={() => setMenuOpen(false)}><span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg hero-gradient text-primary-foreground">FB</span><span className="min-w-0 truncate">Download Hub</span></Link>

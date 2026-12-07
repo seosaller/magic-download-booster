@@ -1,0 +1,21 @@
+# Download Hub
+
+> Browser-based tools for saving supported public social posts. Use them with content you own or have permission to save.
+
+## Download tools
+
+- [Facebook Video Downloader](https://magic-download-booster.lovable.app/en): Save public Facebook videos in available quality or convert their original sound to MP3.
+- [Facebook Reels Downloader](https://magic-download-booster.lovable.app/en/facebook-reels-downloader): Download available public Facebook Reel files.
+- [TikTok Video Downloader](https://magic-download-booster.lovable.app/en/tiktok-downloader): Save public TikTok videos, photos and supported audio.
+- [TikTok Slideshow Downloader](https://magic-download-booster.lovable.app/en/tiktok-downloader#slideshow): Save photos individually or create an MP4 slideshow with the full original audio when available.
+- [TikTok MP3 Downloader](https://magic-download-booster.lovable.app/en/tiktok-downloader#mp3): Convert the original sound from a supported public TikTok video to MP3.
+- [Douyin Video Downloader](https://magic-download-booster.lovable.app/en/douyin-downloader): Save supported public Douyin videos.
+- [Twitter/X Video Downloader](https://magic-download-booster.lovable.app/en/twitter-downloader): Save supported public videos from X posts.
+- [Threads Video Downloader](https://magic-download-booster.lovable.app/en/threads-downloader): Save supported videos from public Threads posts.
+
+## Help and policies
+
+- [Help](https://magic-download-booster.lovable.app/help): Link requirements, file options and conversion troubleshooting.
+- [Privacy Policy](https://magic-download-booster.lovable.app/privacy): How the service handles submitted links and optional API keys.
+- [Terms](https://magic-download-booster.lovable.app/terms): Conditions for using the download tools.
+- [Sitemap](https://magic-download-booster.lovable.app/sitemap.xml): Public pages and localized downloader routes.
