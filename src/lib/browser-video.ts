@@ -1,8 +1,39 @@
+import type { FFmpeg } from "@ffmpeg/ffmpeg";
 import coreURL from "../../node_modules/@ffmpeg/core/dist/esm/ffmpeg-core.js?url";
 import wasmAsset from "../../public/wasm/ffmpeg-core.wasm.asset.json";
 import classWorkerURL from "./video-worker?worker&url";
 import { tiktokSlideMedia, type TikTokSlideshow } from "./tiktok";
 import { assertLocalVideoSize, videoMergeArgs } from "./video-merge";
+
+const cdnWasmUrl = "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm/ffmpeg-core.wasm";
+
+async function loadVideoEngine(ffmpeg: FFmpeg, signal: AbortSignal, onFallback?: () => void) {
+  async function load(wasmURL: string, limit: number) {
+    signal.throwIfAborted();
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        ffmpeg.load({ coreURL, wasmURL, classWorkerURL }, { signal }),
+        new Promise<never>((_, reject) => {
+          timeout = setTimeout(() => reject(new Error("MP4 engine load timed out.")), limit);
+        }),
+      ]);
+    } catch (error) {
+      ffmpeg.terminate();
+      throw error;
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  try {
+    await load(wasmAsset.url, 12_000);
+  } catch {
+    signal.throwIfAborted();
+    onFallback?.();
+    await load(cdnWasmUrl, 40_000);
+  }
+}
 
 export async function mergeBrowserVideo(video: string, audio: string, signal: AbortSignal, progress: (value: number) => void, expectedHeight?: number, expectedWidth?: number): Promise<{ url: string; size: number }> {
   const { FFmpeg } = await import("@ffmpeg/ffmpeg");
@@ -39,7 +70,7 @@ export async function mergeBrowserVideo(video: string, audio: string, signal: Ab
     progress(5);
     // Conversion still requires complete inputs, but engine startup and both
     // bounded media reads no longer wait for one another.
-    const loading = ffmpeg.load({ coreURL, wasmURL: wasmAsset.url, classWorkerURL });
+    const loading = loadVideoEngine(ffmpeg, controller.signal);
     const media = Promise.all([readMedia(video), readMedia(audio)]);
     const [, [videoData, audioData]] = await Promise.all([loading, media]);
     progress(20);
@@ -85,7 +116,7 @@ export async function renderTikTokSlideshow(
   signal.addEventListener("abort", stop, { once: true });
   const timeout = setTimeout(stop, 300_000);
   let total = 0;
-  let failure = "The MP4 engine could not start. Try again in another browser tab.";
+  let failure = "The MP4 engine could not load. Check your connection and retry.";
 
   async function readMedia(url: string, kind: "image" | "audio") {
     const response = await fetch(url, { signal: controller.signal });
@@ -115,7 +146,7 @@ export async function renderTikTokSlideshow(
     canvas.height = 1280;
     const context = canvas.getContext("2d");
     if (!context) throw new Error("Slideshow rendering is unavailable in this browser.");
-    await ffmpeg.load({ coreURL, wasmURL: wasmAsset.url, classWorkerURL }, { signal: controller.signal });
+    await loadVideoEngine(ffmpeg, controller.signal, () => progress(5));
     progress(10);
     const frames: string[] = [];
     for (let offset = 0; offset < slideshow.photos.length; offset += 3) {
