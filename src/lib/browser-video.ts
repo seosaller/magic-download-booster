@@ -128,17 +128,32 @@ export async function renderTikTokSlideshow(
       frames.push(filename);
       progress(Math.round((index + 1) * 65 / slideshow.photos.length));
     }
-    const secondsPerSlide = 3;
-    const playlist = frames.map(name => `file '${name}'\nduration ${secondsPerSlide}\n`).join("") + `file '${frames.at(-1)}'\n`;
-    await ffmpeg.writeFile("slides.txt", new TextEncoder().encode(playlist), { signal: controller.signal });
-
+    let duration = frames.length * 3;
     const args = ["-f", "concat", "-safe", "1", "-i", "slides.txt"];
     if (slideshow.audio) {
       const audio = await readMedia(tiktokSlideMedia(slideshow.id, "audio", slideshow.audio), "audio");
       await ffmpeg.writeFile("sound", new Uint8Array(await audio.arrayBuffer()), { signal: controller.signal });
-      args.push("-i", "sound", "-map", "0:v", "-map", "1:a", "-af", "apad", "-c:a", "aac", "-b:a", "160k");
+      await ffmpeg.ffprobe([
+        "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=duration:format=duration",
+        "-of", "json", "-o", "sound-duration.json", "sound",
+      ], 15_000, { signal: controller.signal });
+      const info = await ffmpeg.readFile("sound-duration.json", "utf8", { signal: controller.signal });
+      if (typeof info !== "string") throw new Error("Unable to read the original audio duration.");
+      const metadata = JSON.parse(info) as { streams?: { duration?: string }[]; format?: { duration?: string } };
+      const audioDuration = [metadata.streams?.[0]?.duration, metadata.format?.duration]
+        .map(Number).find(seconds => Number.isFinite(seconds) && seconds > 0);
+      if (audioDuration === undefined) throw new Error("Unable to read the original audio duration.");
+      duration = audioDuration;
+      args.push("-i", "sound", "-map", "0:v", "-map", "1:a:0", "-c:a", "aac", "-b:a", "160k");
     }
-    args.push("-t", String(frames.length * secondsPerSlide), "-vf", "fps=24,format=yuv420p", "-c:v", "libx264", "-preset", "ultrafast", "-movflags", "+faststart", "slideshow.mp4");
+
+    const secondsPerSlide = duration / frames.length;
+    const playlist = frames.map(name => `file '${name}'\nduration ${secondsPerSlide.toFixed(6)}\n`).join("") + `file '${frames.at(-1)}'\n`;
+    await ffmpeg.writeFile("slides.txt", new TextEncoder().encode(playlist), { signal: controller.signal });
+
+    // Extend the last frame through any rounding at the video frame boundary.
+    args.push("-t", duration.toFixed(6), "-vf", "fps=24,tpad=stop_mode=clone:stop_duration=1,format=yuv420p",
+      "-c:v", "libx264", "-preset", "ultrafast", "-movflags", "+faststart", "slideshow.mp4");
     progress(75);
     const code = await ffmpeg.exec(args, 120_000, { signal: controller.signal });
     if (code !== 0) throw new Error("The slideshow could not be rendered. Try downloading the photos individually.");
