@@ -35,24 +35,43 @@ export type TikTokSlideshow = {
   title: string;
   author: string;
   photos: string[];
+  username?: string;
+  avatar?: string;
+  stats?: Partial<Record<"views" | "comments" | "shares", number>>;
   audio: string;
 };
 
 export function tiktokSlideshow(data: {
   id: string;
   title?: unknown;
-  author?: { nickname?: unknown } | undefined;
+  author?: { nickname?: unknown; unique_id?: unknown; avatar?: unknown } | undefined;
   images?: unknown;
   music?: unknown;
+  play_count?: unknown;
+  comment_count?: unknown;
+  share_count?: unknown;
 }): TikTokSlideshow | null {
   if (!/^\d{10,25}$/.test(data.id) || !Array.isArray(data.images) || !data.images.length || data.images.length > 35) return null;
   const photos = data.images.filter((url): url is string => typeof url === "string" && isTikTokMediaUrl(url));
   if (photos.length !== data.images.length) return null;
+  const username = data.author?.unique_id;
+  const avatar = data.author?.avatar;
+  const count = (value: unknown) => typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : undefined;
+  const views = count(data.play_count);
+  const comments = count(data.comment_count);
+  const shares = count(data.share_count);
   return {
     id: data.id,
     title: typeof data.title === "string" && data.title ? data.title : "TikTok slideshow",
     author: typeof data.author?.nickname === "string" ? data.author.nickname : "",
     photos,
+    ...(typeof username === "string" && /^[a-zA-Z0-9_.]{1,64}$/.test(username) && { username }),
+    ...(typeof avatar === "string" && isTikTokMediaUrl(avatar) && { avatar }),
+    ...((views !== undefined || comments !== undefined || shares !== undefined) && { stats: {
+      ...(views !== undefined && { views }),
+      ...(comments !== undefined && { comments }),
+      ...(shares !== undefined && { shares }),
+    } }),
     audio: typeof data.music === "string" && isTikTokMediaUrl(data.music) ? data.music : "",
   };
 }
@@ -68,7 +87,7 @@ export async function resolveTikTokInBrowser(url: string): Promise<TikTokVideo |
   try {
     const response = await fetch("https://www.tikwm.com/api/", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ url }), signal: AbortSignal.timeout(20000) });
     if (!response.ok) return null;
-    const body = await response.json() as { code?: number; data?: { id?: unknown; title?: unknown; cover?: unknown; play?: unknown; wmplay?: unknown; size?: unknown; wm_size?: unknown; images?: unknown; music?: unknown; author?: { nickname?: unknown } } };
+    const body = await response.json() as { code?: number; data?: { id?: unknown; title?: unknown; cover?: unknown; play?: unknown; wmplay?: unknown; size?: unknown; wm_size?: unknown; images?: unknown; music?: unknown; play_count?: unknown; comment_count?: unknown; share_count?: unknown; author?: { nickname?: unknown; unique_id?: unknown; avatar?: unknown } } };
     const data = body.data;
     if (body.code !== 0 || !data || typeof data.id !== "string" || !/^\d{10,25}$/.test(data.id)) return null;
     if (Array.isArray(data.images) && data.images.length) return tiktokSlideshow({ ...data, id: data.id });

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Download, Film, LoaderCircle, Music2, Share2 } from "lucide-react";
+import { Download, Film, LoaderCircle, Music2, Share2, Play, MessageCircle } from "lucide-react";
 import { DownloadButton } from "@/components/download-button";
 import { Button } from "@/components/ui/button";
 import { renderTikTokSlideshow } from "@/lib/browser-video";
@@ -13,6 +13,13 @@ const shareLabels = {
   id: "Bagikan atau simpan MP4",
 };
 
+const postLabels = {
+  en: { slides: "Slides", views: "Views", comments: "Comments", shares: "Shares" },
+  vi: { slides: "Ảnh", views: "Lượt xem", comments: "Bình luận", shares: "Chia sẻ" },
+  pt: { slides: "Fotos", views: "Visualizações", comments: "Comentários", shares: "Compartilhamentos" },
+  id: { slides: "Foto", views: "Penayangan", comments: "Komentar", shares: "Bagikan" },
+};
+
 const labels = {
   en: { photos: "Slideshow photos", photo: "Photo", audio: "Download original audio", render: "Create MP4 slideshow", mp4: "Download MP4 slideshow", working: "Creating MP4", failure: "Unable to create the MP4. Try processing the link again." },
   vi: { photos: "Ảnh trình chiếu", photo: "Ảnh", audio: "Tải âm thanh gốc", render: "Tạo trình chiếu MP4", mp4: "Tải trình chiếu MP4", working: "Đang tạo MP4", failure: "Không thể tạo MP4. Hãy thử xử lý lại liên kết." },
@@ -22,6 +29,15 @@ const labels = {
 
 export function TikTokSlideshowResult({ slideshow, language }: { slideshow: TikTokSlideshow; language: Language }) {
   const text = labels[language];
+  const details = postLabels[language];
+  const counter = new Intl.NumberFormat(language, { notation: "compact", maximumFractionDigits: 1 });
+  const stats = [
+    { icon: Play, label: details.views, value: slideshow.stats?.views },
+    { icon: MessageCircle, label: details.comments, value: slideshow.stats?.comments },
+    { icon: Share2, label: details.shares, value: slideshow.stats?.shares },
+  ];
+  const cover = slideshow.photos[0];
+  const account = slideshow.username ? `@${slideshow.username}` : slideshow.author;
   const filename = `tiktok-${slideshow.id}-slideshow.mp4`;
   const [progress, setProgress] = useState<number | null>(null);
   const [video, setVideo] = useState("");
@@ -57,8 +73,8 @@ export function TikTokSlideshowResult({ slideshow, language }: { slideshow: TikT
       document.body.appendChild(link);
       link.click();
       link.remove();
-    } catch {
-      if (!controller.signal.aborted) setError(text.failure);
+    } catch (error) {
+      if (!controller.signal.aborted) setError(language === "en" && error instanceof Error ? error.message : text.failure);
     } finally {
       running.current = null;
       if (!controller.signal.aborted) setProgress(null);
@@ -76,9 +92,29 @@ export function TikTokSlideshowResult({ slideshow, language }: { slideshow: TikT
 
   return (
     <section className="space-y-5">
-      <header className="min-w-0">
-        <h2 className="line-clamp-2 break-words text-base font-semibold">{slideshow.title}</h2>
-        {slideshow.author && <p className="mt-1 text-sm text-muted-foreground">{slideshow.author}</p>}
+      <header className="flex min-w-0 items-center gap-3 sm:gap-4">
+        {cover && <div className="relative aspect-[3/4] w-16 shrink-0 overflow-hidden rounded-lg bg-neutral-900 sm:w-20">
+          <img src={tiktokSlideMedia(slideshow.id, "photo", cover, 1)} alt="" className="absolute inset-0 size-full object-cover" />
+          <span className="absolute inset-0 flex flex-col items-center justify-center bg-black/55 text-white">
+            <strong className="text-lg leading-tight">{slideshow.photos.length}</strong>
+            <span className="text-xs">{details.slides}</span>
+          </span>
+        </div>}
+        <div className="min-w-0">
+          <h2 className="line-clamp-2 break-words text-base font-semibold">{slideshow.title}</h2>
+          {account && <div className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
+            {slideshow.avatar && <img src={slideshow.avatar} alt="" referrerPolicy="no-referrer" className="size-5 shrink-0 rounded-full object-cover" />}
+            <span className="truncate">{account}</span>
+          </div>}
+          <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            {stats.map(({ icon: Icon, label, value }) => value === undefined ? null : (
+              <span key={label} title={label} className="inline-flex items-center gap-1">
+                <Icon aria-hidden="true" className="size-3.5" />
+                <span className="sr-only">{label} </span>{counter.format(value)}
+              </span>
+            ))}
+          </div>
+        </div>
       </header>
       <div className="grid min-w-0 gap-2 sm:grid-cols-2">
         {video ? (

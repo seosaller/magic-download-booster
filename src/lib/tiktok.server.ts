@@ -1,7 +1,7 @@
 import { isTikTokMediaUrl, tiktokLinkSchema, tiktokSlideshow, type TikTokSlideshow, type TikTokVideo } from "./tiktok";
 import { z } from "zod";
 
-const responseSchema = z.object({ code: z.number(), data: z.object({ id: z.string(), title: z.string().optional(), cover: z.string().optional(), play: z.string().optional(), wmplay: z.string().optional(), size: z.number().optional(), wm_size: z.number().optional(), music: z.string().nullish(), images: z.array(z.string()).nullish(), author: z.object({ nickname: z.string().optional() }).optional() }).optional() });
+const responseSchema = z.object({ code: z.number(), data: z.object({ id: z.string(), title: z.string().optional(), cover: z.string().optional(), play: z.string().optional(), wmplay: z.string().optional(), size: z.number().optional(), wm_size: z.number().optional(), music: z.string().nullish(), images: z.array(z.string()).nullish(), play_count: z.unknown().optional(), comment_count: z.unknown().optional(), share_count: z.unknown().optional(), author: z.object({ nickname: z.string().optional(), unique_id: z.unknown().optional(), avatar: z.unknown().optional() }).optional() }).optional() });
 type ResolvedVideo = { video: TikTokVideo; play: string; wmplay: string | undefined };
 type ResolvedPost = ResolvedVideo | { slideshow: TikTokSlideshow };
 const resolvedVideos = new Map<string, { expires: number; result: ResolvedPost }>();

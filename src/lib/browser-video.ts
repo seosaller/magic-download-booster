@@ -83,8 +83,9 @@ export async function renderTikTokSlideshow(
   const controller = new AbortController();
   const stop = () => { controller.abort(); ffmpeg.terminate(); };
   signal.addEventListener("abort", stop, { once: true });
-  const timeout = setTimeout(stop, 180_000);
+  const timeout = setTimeout(stop, 300_000);
   let total = 0;
+  let failure = "The MP4 engine could not start. Try again in another browser tab.";
 
   async function readMedia(url: string, kind: "image" | "audio") {
     const response = await fetch(url, { signal: controller.signal });
@@ -117,51 +118,60 @@ export async function renderTikTokSlideshow(
     await ffmpeg.load({ coreURL, wasmURL: wasmAsset.url, classWorkerURL }, { signal: controller.signal });
     progress(10);
     const frames: string[] = [];
-    for (const [index, url] of slideshow.photos.entries()) {
-      const photo = await readMedia(tiktokSlideMedia(slideshow.id, "photo", url, index + 1), "image");
-      const photoUrl = URL.createObjectURL(photo);
-      try {
-        const image = new Image();
-        image.src = photoUrl;
-        await image.decode();
-        controller.signal.throwIfAborted();
-        const scale = Math.min(canvas.width / image.naturalWidth, canvas.height / image.naturalHeight);
-        const width = image.naturalWidth * scale;
-        const height = image.naturalHeight * scale;
-        context.fillStyle = "#000";
-        context.fillRect(0, 0, canvas.width, canvas.height);
-        context.drawImage(image, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
-      } finally {
-        URL.revokeObjectURL(photoUrl);
+    for (let offset = 0; offset < slideshow.photos.length; offset += 3) {
+      failure = "A slideshow photo could not load. Paste the TikTok link again to refresh its photos.";
+      const batch = await Promise.all(slideshow.photos.slice(offset, offset + 3).map((url, index) =>
+        readMedia(tiktokSlideMedia(slideshow.id, "photo", url, offset + index + 1), "image")));
+      failure = "A slideshow photo could not be prepared by this browser.";
+      for (const [batchIndex, photo] of batch.entries()) {
+        const index = offset + batchIndex;
+        const photoUrl = URL.createObjectURL(photo);
+        try {
+          const image = new Image();
+          image.src = photoUrl;
+          await image.decode();
+          controller.signal.throwIfAborted();
+          const scale = Math.min(canvas.width / image.naturalWidth, canvas.height / image.naturalHeight);
+          const width = image.naturalWidth * scale;
+          const height = image.naturalHeight * scale;
+          context.fillStyle = "#000";
+          context.fillRect(0, 0, canvas.width, canvas.height);
+          context.drawImage(image, (canvas.width - width) / 2, (canvas.height - height) / 2, width, height);
+        } finally {
+          URL.revokeObjectURL(photoUrl);
+        }
+        const frame = await new Promise<Blob>((resolve, reject) => {
+          canvas.toBlob(blob => {
+            if (blob) resolve(blob);
+            else reject(new Error("Unable to prepare the slideshow photo."));
+          }, "image/jpeg", 0.9);
+        });
+        const filename = `slide-${index}.jpg`;
+        await ffmpeg.writeFile(filename, new Uint8Array(await frame.arrayBuffer()), { signal: controller.signal });
+        frames.push(filename);
+        progress(10 + Math.round((index + 1) * 55 / slideshow.photos.length));
       }
-      const frame = await new Promise<Blob>((resolve, reject) => {
-        canvas.toBlob(blob => {
-          if (blob) resolve(blob);
-          else reject(new Error("Unable to prepare the slideshow photo."));
-        }, "image/jpeg", 0.9);
-      });
-      const filename = `slide-${index}.jpg`;
-      await ffmpeg.writeFile(filename, new Uint8Array(await frame.arrayBuffer()), { signal: controller.signal });
-      frames.push(filename);
-      progress(10 + Math.round((index + 1) * 55 / slideshow.photos.length));
     }
     let duration = frames.length * 3;
     const args = ["-f", "concat", "-safe", "1", "-i", "slides.txt"];
     if (slideshow.audio) {
+      failure = "The original audio could not load or be read. Paste the TikTok link again to refresh it.";
       const audio = await readMedia(tiktokSlideMedia(slideshow.id, "audio", slideshow.audio), "audio");
       await ffmpeg.writeFile("sound", new Uint8Array(await audio.arrayBuffer()), { signal: controller.signal });
       await ffmpeg.ffprobe([
-        "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=duration:format=duration",
+        "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=duration,codec_name:format=duration",
         "-of", "json", "-o", "sound-duration.json", "sound",
       ], 15_000, { signal: controller.signal });
       const info = await ffmpeg.readFile("sound-duration.json", "utf8", { signal: controller.signal });
       if (typeof info !== "string") throw new Error("Unable to read the original audio duration.");
-      const metadata = JSON.parse(info) as { streams?: { duration?: string }[]; format?: { duration?: string } };
+      const metadata = JSON.parse(info) as { streams?: { duration?: string; codec_name?: string }[]; format?: { duration?: string } };
       const audioDuration = [metadata.streams?.[0]?.duration, metadata.format?.duration]
         .map(Number).find(seconds => Number.isFinite(seconds) && seconds > 0);
       if (audioDuration === undefined) throw new Error("Unable to read the original audio duration.");
       duration = audioDuration;
-      args.push("-i", "sound", "-map", "0:v", "-map", "1:a:0", "-c:a", "aac", "-b:a", "160k");
+      args.push("-i", "sound", "-map", "0:v", "-map", "1:a:0");
+      if (metadata.streams?.[0]?.codec_name === "aac") args.push("-c:a", "copy");
+      else args.push("-c:a", "aac", "-b:a", "160k");
     }
 
     const secondsPerSlide = duration / frames.length;
@@ -171,6 +181,7 @@ export async function renderTikTokSlideshow(
     // Extend the last frame through any rounding at the video frame boundary.
     args.push("-t", duration.toFixed(6), "-vf", "fps=12,tpad=stop_mode=clone:stop_duration=1,format=yuv420p",
       "-c:v", "libx264", "-preset", "ultrafast", "-movflags", "+faststart", "slideshow.mp4");
+    failure = "MP4 encoding could not finish in this browser. Keep the tab open and retry.";
     progress(75);
     let reported = 75;
     ffmpeg.on("progress", ({ time }) => {
@@ -180,12 +191,16 @@ export async function renderTikTokSlideshow(
         progress(percent);
       }
     });
-    const code = await ffmpeg.exec(args, 120_000, { signal: controller.signal });
+    const code = await ffmpeg.exec(args, 240_000, { signal: controller.signal });
     if (code !== 0) throw new Error("The slideshow could not be rendered. Try downloading the photos individually.");
     const output = await ffmpeg.readFile("slideshow.mp4", "binary", { signal: controller.signal });
     if (typeof output === "string" || !output.byteLength) throw new Error("The slideshow video is empty.");
     progress(100);
     return new Blob([new Uint8Array(output)], { type: "video/mp4" });
+  } catch (error) {
+    if (signal.aborted) throw error;
+    if (controller.signal.aborted) throw new Error("MP4 creation timed out. Keep this tab open and try again.");
+    throw new Error(failure, { cause: error });
   } finally {
     clearTimeout(timeout);
     signal.removeEventListener("abort", stop);

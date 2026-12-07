@@ -26,6 +26,10 @@ it("returns slideshow photos and original audio for a photo post", async () => {
     data: {
       id: "7699541575289834760",
       images: ["https://www.tikwm.com/photo.jpg"],
+      author: { nickname: "Creator", unique_id: "name", avatar: "https://www.tikwm.com/avatar.jpg" },
+      play_count: 21908,
+      comment_count: 0,
+      share_count: 372,
       music: "https://v19.tiktokcdn-us.com/original.m4a",
     },
   }), { preconnect: originalFetch.preconnect });
@@ -33,7 +37,10 @@ it("returns slideshow photos and original audio for a photo post", async () => {
   expect(result).toEqual({ slideshow: {
     id: "7699541575289834760",
     title: "TikTok slideshow",
-    author: "",
+    author: "Creator",
+    username: "name",
+    avatar: "https://www.tikwm.com/avatar.jpg",
+    stats: { views: 21908, comments: 0, shares: 372 },
     photos: ["https://www.tikwm.com/photo.jpg"],
     audio: "https://v19.tiktokcdn-us.com/original.m4a",
   } });
