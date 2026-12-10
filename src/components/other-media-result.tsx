@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { useServerFn } from "@tanstack/react-start";
 import { Download, LoaderCircle, Music2 } from "lucide-react";
 import { DownloadButton } from "@/components/download-button";
 import { Button } from "@/components/ui/button";
-import { startMp3, renderStatus } from "@/lib/render.functions";
+import { encodeBrowserMp3 } from "@/lib/browser-video";
 import { copy, type Language } from "@/lib/i18n";
 import { tiktokCopy, type TikTokVideo } from "@/lib/tiktok";
 import { TikTokSlideshowResult } from "./tiktok-slideshow-result";
@@ -25,32 +24,37 @@ export function OtherMediaResult({ resolution, language }: { resolution: NonFace
 function TikTokResult({ video, language }: { video: TikTokVideo; language: Language }) {
   const t = copy[language];
   const text = tiktokCopy[language];
-  const convertMp3 = useServerFn(startMp3);
-  const checkMp3 = useServerFn(renderStatus);
   const [mp3, setMp3] = useState<{ status: "idle" | "working" | "done" | "error"; progress?: number; url?: string; size?: number; error?: string }>({ status: "idle" });
-  const version = useRef(0);
-  useEffect(() => { version.current++; setMp3({ status: "idle" }); return () => { version.current++; }; }, [video.id]);
+  const active = useRef<AbortController | null>(null);
+  const output = useRef<string | null>(null);
+  useEffect(() => {
+    setMp3({ status: "idle" });
+    return () => {
+      active.current?.abort();
+      active.current = null;
+      if (output.current) URL.revokeObjectURL(output.current);
+      output.current = null;
+    };
+  }, [video.id]);
 
   async function processMp3() {
-    if (mp3.status === "working") return;
-    const current = ++version.current;
+    if (active.current) return;
+    const controller = new AbortController();
+    active.current = controller;
     setMp3({ status: "working", progress: 0 });
     try {
-      const job = await convertMp3({ data: { tiktokId: video.id, ...(video.source ? { source: video.source } : {}), bitrate: 320 } });
-      if (current !== version.current) return;
-      if (!job.ok || !job.jobId) throw new Error(job.error || "Unable to start MP3 conversion.");
-      for (let attempt = 0; attempt < 100; attempt++) {
-        await new Promise(resolve => setTimeout(resolve, attempt < 10 ? 1500 : 2500));
-        if (current !== version.current) return;
-        const result = await checkMp3({ data: { jobId: job.jobId } });
-        if (current !== version.current) return;
-        if (result.status === "error") throw new Error(result.error || "MP3 conversion failed.");
-        if (result.status === "finished" && result.url) { setMp3({ status: "done", url: result.url, size: result.size || 0 }); return; }
-        setMp3({ status: "working", progress: result.progress });
-      }
-      throw new Error("MP3 conversion took too long. Please try again.");
+      const source = `/api/public/tiktok-download?id=${video.id}&variant=video`;
+      const blob = await encodeBrowserMp3(source, controller.signal, (progress) => {
+        if (!controller.signal.aborted) setMp3({ status: "working", progress });
+      });
+      if (controller.signal.aborted) return;
+      const url = URL.createObjectURL(blob);
+      output.current = url;
+      setMp3({ status: "done", url, size: blob.size });
     } catch (error) {
-      if (current === version.current) setMp3({ status: "error", error: error instanceof Error ? error.message : "Unable to convert MP3. Please try again." });
+      if (!controller.signal.aborted) setMp3({ status: "error", error: error instanceof Error ? error.message : "Unable to convert MP3. Please try again." });
+    } finally {
+      if (active.current === controller) active.current = null;
     }
   }
 
@@ -64,7 +68,7 @@ function TikTokResult({ video, language }: { video: TikTokVideo; language: Langu
           <span className="min-w-0 break-words text-sm leading-6 lg:hidden">{option.label}{sizeLabel(option.size)}</span>
           <DownloadButton language={language} href={`/api/public/tiktok-download?id=${video.id}&variant=${option.variant}`} className="h-auto shrink-0 px-4 py-2 transition active:scale-[0.96] active:brightness-90 lg:w-full lg:whitespace-normal lg:py-3"><span className="lg:hidden">{t.download}</span><span className="hidden lg:inline">{option.label}{sizeLabel(option.size)}</span></DownloadButton>
         </div>)}
-        {mp3.status === "done" && mp3.url ? <DownloadButton language={language} href={`/api/public/download?type=mp3&name=tiktok-${video.id}&url=${encodeURIComponent(mp3.url)}`} onMp3Retry={() => void processMp3()} variant="success" className="h-auto min-h-11 w-full whitespace-normal py-3 transition active:scale-[0.96]"><Download />{t.download} MP3 · 320 kbps{sizeLabel(mp3.size || 0)}</DownloadButton> : <Button variant="outline" disabled={mp3.status === "working"} onClick={() => void processMp3()} className="h-auto min-h-11 w-full whitespace-normal border-primary py-3 text-primary transition active:scale-[0.96] active:brightness-90">{mp3.status === "working" ? <LoaderCircle className="motion-safe:animate-spin" /> : <Music2 className="shrink-0 text-chart-2 [&_path]:stroke-chart-1 [&_circle]:fill-chart-2/20" />}{mp3.status === "working" ? `${t.mp3Working} · ${mp3.progress || 0}%` : mp3.status === "error" ? t.mp3Retry : `${t.download} MP3 · 320 kbps (${t.render})`}</Button>}
+        {mp3.status === "done" && mp3.url ? <DownloadButton language={language} href={mp3.url} filename={`tiktok-${video.id}.mp3`} variant="success" className="h-auto min-h-11 w-full whitespace-normal py-3 transition active:scale-[0.96]"><Download />{t.download} MP3 · 320 kbps{sizeLabel(mp3.size || 0)}</DownloadButton> : <Button variant="outline" disabled={mp3.status === "working"} onClick={() => void processMp3()} className="h-auto min-h-11 w-full whitespace-normal border-primary py-3 text-primary transition active:scale-[0.96] active:brightness-90">{mp3.status === "working" ? <LoaderCircle className="motion-safe:animate-spin" /> : <Music2 className="shrink-0 text-chart-2 [&_path]:stroke-chart-1 [&_circle]:fill-chart-2/20" />}{mp3.status === "working" ? `${t.mp3Working} · ${mp3.progress || 0}%` : mp3.status === "error" ? t.mp3Retry : `${t.download} MP3 · 320 kbps (${t.render})`}</Button>}
         {mp3.error && <p role="alert" className="break-words text-sm leading-6 text-destructive">{mp3.error}</p>}
       </div>
     </div>
