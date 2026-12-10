@@ -68,7 +68,7 @@ function firstMatch(html: string, patterns: RegExp[]) {
   return undefined;
 }
 
-async function fetchHtml(url: string, mobile: boolean, redirects = 0): Promise<string> {
+async function fetchHtml(url: string, mobile: boolean, signal: AbortSignal, redirects = 0): Promise<string> {
   if (!isFacebookPageUrl(new URL(url)) || redirects > 5) throw new Error("Unsupported Facebook redirect.");
   const res = await fetch(url, {
     headers: {
@@ -83,12 +83,13 @@ async function fetchHtml(url: string, mobile: boolean, redirects = 0): Promise<s
       "upgrade-insecure-requests": "1",
     },
     redirect: "manual",
-    signal: AbortSignal.timeout(15000),
+    signal,
   });
   if (res.status >= 300 && res.status < 400) {
     const location = res.headers.get("location");
     if (!location) throw new Error("Missing Facebook redirect.");
-    return fetchHtml(new URL(location, url).href, mobile, redirects + 1);
+    await res.body?.cancel();
+    return fetchHtml(new URL(location, url).href, mobile, signal, redirects + 1);
   }
   return await res.text();
 }
@@ -188,24 +189,25 @@ export const fetchFbVideo = createServerFn({ method: "POST" })
     const watch = id ? renderVariants(id)[0] : undefined;
     const variants = uniqueVariants([original, watch, mobile, { url: data.url, mobile: true }, ...(id ? renderVariants(id) : [])]);
     const attempted = new Set<string>();
-    async function attempt(variant: Variant): Promise<VariantResult> {
+    const deadline = AbortSignal.timeout(10_000);
+    async function attempt(variant: Variant, signal: AbortSignal): Promise<VariantResult> {
       attempted.add(`${variant.mobile}:${variant.url}`);
-      const html = await fetchHtml(variant.url, variant.mobile);
+      const html = await fetchHtml(variant.url, variant.mobile, signal);
       return { parsed: parse(html), html };
     }
-    async function batch(batchVariants: (Variant | undefined)[]) {
+    async function batch(batchVariants: (Variant | undefined)[], signal = deadline) {
       const selected = uniqueVariants(batchVariants).filter(variant => !attempted.has(`${variant.mobile}:${variant.url}`));
-      const settled = await Promise.allSettled(selected.map(attempt));
+      const settled = await Promise.allSettled(selected.map(variant => attempt(variant, signal)));
       return settled.flatMap(item => item.status === "fulfilled" ? [item.value] : []);
     }
 
     // The original page and its watch representation are independent lookups.
     // Racing them avoids making Reels wait for a serial mobile/watch fallback chain.
-    let completed = await batch([original, watch ?? mobile]);
+    let completed = await batch([original, watch ?? mobile], AbortSignal.any([deadline, AbortSignal.timeout(5_000)]));
     let successes = completed.filter(item => item.parsed.ok);
     const discoveredId = id ?? completed.map(item => videoId(data.url, item.html)).find(Boolean);
     if (successes.length && !successes.some(item => item.parsed.render)) {
-      completed = completed.concat(await batch([mobile, discoveredId ? renderVariants(discoveredId)[0] : undefined]));
+      completed = completed.concat(await batch([mobile, discoveredId ? renderVariants(discoveredId)[0] : undefined], AbortSignal.any([deadline, AbortSignal.timeout(2_000)])));
       successes = completed.filter(item => item.parsed.ok);
     }
     if (!successes.length) {
@@ -220,6 +222,7 @@ export const fetchFbVideo = createServerFn({ method: "POST" })
       })[0]!.parsed;
       return {
         ...primary,
+        thumbnail: primary.thumbnail ?? richest.thumbnail,
         links: primary.links.length ? primary.links : richest.links,
         render: richest.render ?? primary.render,
         sources: richest.sources?.length ? richest.sources : primary.sources,
