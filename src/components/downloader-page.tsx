@@ -1,7 +1,7 @@
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { fetchFbVideo } from "@/lib/fbdl.functions";
-import { startRender, startMp3, renderStatus } from "@/lib/render.functions";
+import { startRender, renderStatus } from "@/lib/render.functions";
 import { mp3Source } from "@/lib/mp3";
 import type { NativeSource } from "@/lib/facebook-streams";
 import { fullHdReplacement, visibleDownloadLinks, visibleNativeSources } from "@/lib/facebook-download-options";
@@ -10,7 +10,7 @@ import { detectDownloaderPlatform, downloaderLinkError } from "@/lib/media-link"
 import { useMediaResolver, type MediaResolution } from "@/lib/media-resolver";
 import { OtherMediaResult } from "@/components/other-media-result";
 import { assertLocalVideoSize } from "@/lib/video-merge";
-import { mergeBrowserVideo } from "@/lib/browser-video";
+import { encodeBrowserMp3, mergeBrowserVideo } from "@/lib/browser-video";
 import { DownloadButton } from "@/components/download-button";
 import { Button } from "@/components/ui/button";
 import { HomeContent } from "@/components/home-content";
@@ -40,7 +40,6 @@ export function DownloaderPage({ reels = false, language = "vi", title, intro, p
   const run = useServerFn(fetchFbVideo);
   const resolveMedia = useMediaResolver();
   const begin = useServerFn(startRender);
-  const beginMp3 = useServerFn(startMp3);
   const check = useServerFn(renderStatus);
   const [url, setUrl] = useState("");
   const [loading, setLoading] = useState(false);
@@ -91,14 +90,21 @@ export function DownloaderPage({ reels = false, language = "vi", title, intro, p
     if (saved) setApiKey(saved);
   }, []);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const mp3Timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const mp3Controller = useRef<AbortController | null>(null);
+  const mp3File = useRef<string | null>(null);
+  function clearMp3() {
+    mp3Controller.current?.abort();
+    mp3Controller.current = null;
+    if (mp3File.current) URL.revokeObjectURL(mp3File.current);
+    mp3File.current = null;
+  }
   const requestVersion = useRef(0);
 
   useEffect(() => {
     return () => {
       clearLocalVideo();
       if (timer.current) clearTimeout(timer.current);
-      if (mp3Timer.current) clearTimeout(mp3Timer.current);
+      clearMp3();
       requestVersion.current += 1;
     };
   }, []);
@@ -119,7 +125,7 @@ export function DownloaderPage({ reels = false, language = "vi", title, intro, p
     setRender({ state: "idle", progress: 0 });
     setMp3({ state: "idle", progress: 0 });
     const current = ++requestVersion.current;
-    if (mp3Timer.current) clearTimeout(mp3Timer.current);
+    clearMp3();
     if (timer.current) clearTimeout(timer.current);
     try {
       const resolved = await resolveMedia(url.trim(), platform);
@@ -234,44 +240,27 @@ export function DownloaderPage({ reels = false, language = "vi", title, intro, p
     }
   }
 
-  async function pollMp3(jobId: string, key: string, version: number, tries = 0) {
-    try {
-      const status = await check({ data: { jobId, apiKey: key } });
-      if (requestVersion.current !== version) return;
-      if (status.status === "finished" && status.url) {
-        setMp3({ state: "done", progress: 100, url: status.url, size: status.size });
-        return;
-      }
-      if (status.status === "error" || tries >= 120) {
-        setMp3({ state: "error", progress: 0, error: status.status === "error" ? status.error ?? "MP3 conversion failed. Process the Facebook link again." : "MP3 conversion took too long. Please try again.", needKey: status.code === "credits" });
-        if (status.code === "credits") setKeyOpen(true);
-        return;
-      }
-      setMp3({ state: "working", progress: Math.max(5, status.progress) });
-      mp3Timer.current = setTimeout(() => void pollMp3(jobId, key, version, tries + 1), 3000);
-    } catch {
-      if (requestVersion.current === version) setMp3({ state: "error", progress: 0, error: "Unable to check MP3 conversion status. Please try again." });
-    }
-  }
-
   async function onMp3() {
-    const source = result ? mp3Source(result) : undefined;
-    if (!source) return;
-    const version = requestVersion.current;
+    if (!result || mp3Controller.current) return;
+    const controller = new AbortController();
+    mp3Controller.current = controller;
     setMp3({ state: "working", progress: 5 });
     try {
-      const needsFreshSource = Boolean(result?.originalUrl && Date.now() - (result.extractedAt ?? 0) > 60_000);
-      const started = await beginMp3({ data: { source, ...(needsFreshSource && result?.originalUrl ? { facebookUrl: result.originalUrl } : {}), apiKey, bitrate: mp3Bitrate } });
-      if (requestVersion.current !== version) return;
-      if (!started.ok || !started.jobId) {
-        const needKey = started.code === "credits" || started.code === "config";
-        setMp3({ state: "error", progress: 0, error: started.error ?? "MP3 conversion could not start. Please try again.", needKey });
-        if (needKey) setKeyOpen(true);
-        return;
-      }
-      void pollMp3(started.jobId, apiKey, version);
-    } catch {
-      if (requestVersion.current === version) setMp3({ state: "error", progress: 0, error: "MP3 conversion failed. Please try again." });
+      const fresh = result.originalUrl && Date.now() - (result.extractedAt ?? 0) > 60_000
+        ? await run({ data: { url: result.originalUrl } }) : result;
+      const source = fresh.ok ? mp3Source(fresh) : undefined;
+      if (!source) throw new Error("The original audio is unavailable. Process the Facebook link again.");
+      const blob = await encodeBrowserMp3(dl(source, "mp4", "audio-source"), controller.signal, (progress) => {
+        if (!controller.signal.aborted) setMp3({ state: "working", progress });
+      });
+      if (controller.signal.aborted) return;
+      const url = URL.createObjectURL(blob);
+      mp3File.current = url;
+      setMp3({ state: "done", progress: 100, url, size: blob.size });
+    } catch (error) {
+      if (!controller.signal.aborted) setMp3({ state: "error", progress: 0, error: error instanceof Error ? error.message : "MP3 conversion failed. Please try again." });
+    } finally {
+      if (mp3Controller.current === controller) mp3Controller.current = null;
     }
   }
 
@@ -494,7 +483,7 @@ export function DownloaderPage({ reels = false, language = "vi", title, intro, p
                     )}
 
                     {mp3.state === "done" && mp3.url ? (
-                      <DownloadButton language={language} href={dl(mp3.url, "mp3", `audio-${mp3Bitrate}kbps`)} onMp3Retry={() => void onMp3()} variant="success" className="h-auto w-full whitespace-normal py-3 transition active:scale-[0.96]">
+                      <DownloadButton language={language} href={mp3.url} filename="facebook-audio-320kbps.mp3" variant="success" className="h-auto w-full whitespace-normal py-3 transition active:scale-[0.96]">
                         <Download />{t.download} MP3 · {mp3Bitrate} kbps{mp3.size ? ` · ${fmtSize(mp3.size)}` : ""}
                       </DownloadButton>
                     ) : (

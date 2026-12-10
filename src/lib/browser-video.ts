@@ -239,3 +239,70 @@ export async function renderTikTokSlideshow(
     ffmpeg.terminate();
   }
 }
+
+export async function encodeBrowserMp3(source: string, signal: AbortSignal, progress: (value: number) => void) {
+  const { FFmpeg } = await import("@ffmpeg/ffmpeg");
+  signal.throwIfAborted();
+  const ffmpeg = new FFmpeg();
+  const cleanup = new AbortController();
+  const deadline = AbortSignal.any([signal, cleanup.signal, AbortSignal.timeout(180_000)]);
+  const stop = () => ffmpeg.terminate();
+  deadline.addEventListener("abort", stop, { once: true });
+  const inputLimit = 64 * 1024 * 1024;
+  const tooLarge = "This source exceeds the 64 MB browser MP3 limit. Video downloads are still available.";
+  async function readSource() {
+    const response = await fetch(source, { signal: deadline, redirect: "error", cache: "no-store" });
+    const type = response.headers.get("content-type") ?? "";
+    if (!response.ok || !response.body || !/^(audio\/|video\/|application\/(octet-stream|mp4))/i.test(type)) {
+      await response.body?.cancel().catch(() => {});
+      throw new Error("The audio source is unavailable. Process the link again to refresh it.");
+    }
+    if (Number(response.headers.get("content-length")) > inputLimit) {
+      await response.body.cancel().catch(() => {});
+      throw new Error(tooLarge);
+    }
+    const reader = response.body.getReader();
+    const chunks: Uint8Array<ArrayBuffer>[] = [];
+    let size = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.byteLength;
+        if (size > inputLimit) throw new Error(tooLarge);
+        chunks.push(new Uint8Array(value));
+      }
+    } catch (error) {
+      await reader.cancel().catch(() => {});
+      throw error;
+    }
+    return new Uint8Array(await new Blob(chunks).arrayBuffer());
+  }
+  try {
+    progress(5);
+    const [, input] = await Promise.all([loadVideoEngine(ffmpeg, deadline), readSource()]);
+    await ffmpeg.writeFile("input-media", input, { signal: deadline });
+    progress(25);
+    ffmpeg.on("progress", ({ progress: value }) => {
+      if (Number.isFinite(value)) progress(Math.min(95, Math.max(25, Math.round(25 + value * 70))));
+    });
+    const code = await ffmpeg.exec([
+      "-i", "input-media", "-map", "0:a:0", "-vn", "-c:a", "libmp3lame",
+      "-ar", "44100", "-b:a", "320k", "output.mp3",
+    ], 120_000, { signal: deadline });
+    if (code !== 0) throw new Error("MP3 conversion failed. This source may have no readable audio.");
+    const output = await ffmpeg.readFile("output.mp3", "binary", { signal: deadline });
+    if (typeof output === "string" || output.byteLength < 3) throw new Error("The MP3 output was empty.");
+    const blob = new Blob([new Uint8Array(output)], { type: "audio/mpeg" });
+    progress(100);
+    return blob;
+  } catch (error) {
+    if (deadline.aborted) throw new Error("MP3 processing stopped or took too long. Please try again.");
+    if (error instanceof Error && /source|64 MB|MP3 output/.test(error.message)) throw error;
+    throw new Error("The browser MP3 engine could not start. Check your connection and try again.");
+  } finally {
+    deadline.removeEventListener("abort", stop);
+    cleanup.abort();
+    ffmpeg.terminate();
+  }
+}

@@ -64,7 +64,7 @@ export function HomeContent({ onStart }: { onStart: () => void }) {
         { emoji: "🎧", title: "Choose MP3", text: "Select Download MP3 · 320 kbps and wait for conversion.", tone: "bg-chart-2/5" },
         { emoji: "📥", title: "Save your audio", text: "Download the finished MP3 straight to your device.", tone: "bg-chart-1/5" },
       ].map((item, i) => <li key={item.title} className={`rounded-lg p-5 ${item.tone}`}><div className="flex items-center justify-between"><span aria-hidden="true" className="text-3xl">{item.emoji}</span><span className="text-xs font-semibold text-muted-foreground">0{i + 1}</span></div><h3 className="mt-3 text-base font-semibold">{item.title}</h3><p className="mt-2 text-sm leading-6 text-muted-foreground">{item.text}</p></li>)}</ol>
-      <div className="mx-auto mt-5 flex max-w-2xl items-start justify-center gap-2 text-xs leading-5 text-muted-foreground"><ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-chart-2" /><p>Conversion requires available CloudConvert credits. Original audio only—no sound separation or audio added to silent videos.</p></div>
+      <div className="mx-auto mt-5 flex max-w-2xl items-start justify-center gap-2 text-xs leading-5 text-muted-foreground"><ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-chart-2" /><p>MP3 conversion runs in your browser without an API key and keeps the original audio.</p></div>
     </section>
 
     <section className="py-12 sm:py-16" aria-labelledby="tools-title">
@@ -84,7 +84,7 @@ export function HomeContent({ onStart }: { onStart: () => void }) {
       <h2 id="benefits-title" className="text-2xl font-bold">Why people use FB Download Hub</h2>
       <p className="mx-auto mt-3 max-w-2xl text-sm leading-6 text-muted-foreground">A straightforward tool built around three things: speed, video quality, and not asking for anything you don't need to give.</p>
       <div className="compact-cards mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">{benefits.map(item => <article key={item.title} className="min-w-0 rounded-lg border border-border bg-card p-4 sm:p-5"><span aria-hidden="true" className="mx-auto grid size-10 place-items-center text-3xl">{item.emoji}</span><h3 className="mt-4 text-base font-semibold">{item.title}</h3><p className="mt-2 text-sm leading-6 text-muted-foreground">{item.text}</p></article>)}</div>
-      <p className="mt-6 text-xs leading-5 text-muted-foreground">High-quality video can be combined free on your device when supported. Large files may need CloudConvert; MP3 conversion still requires CloudConvert credits.</p>
+      <p className="mt-6 text-xs leading-5 text-muted-foreground">High-quality video can be combined free on your device when supported. CloudConvert is an optional fallback for high-quality video.</p>
     </section>
 
     <section className="mx-auto max-w-3xl py-12 sm:py-16" aria-labelledby="faq">
