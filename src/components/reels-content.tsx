@@ -16,7 +16,7 @@ const faqs = [
   { question: "Does the Reels downloader work on Android and iPhone?", answer: "You can use the page in a browser on Android, iPhone, tablets and computers. On phones and tablets, paste your link in the top row and press Download below it. File saving and playback depend on your browser and device." },
   { question: "Can I download private or friends-only Facebook Reels?", answer: "No. This tool supports accessible public content, not private, friends-only or login-restricted Reels. It does not bypass Facebook privacy settings. Only save content you own or have permission to download." },
   { question: "Why is my Reel link not working?", answer: "The Reel may have been deleted, made private or restricted, or its media link may have expired. Open the original Reel on Facebook, copy its link again and retry. If MP3 or high-quality conversion fails, an available direct HD or SD download can still work." },
-  { question: "Is Facebook Reels downloading free?", answer: "You can check supported public links and use available direct video downloads without signing up. High-quality video can be combined free in your browser, preserving its original sound and resolution. Device memory and file size limit local processing. CloudConvert remains an optional video fallback and handles MP3 conversion, which depends on available credits." },
+  { question: "Is Facebook Reels downloading free?", answer: "You can check supported public links and use available direct video downloads without signing up. High-quality video can be combined free in your browser, preserving its original sound and resolution. Device memory and file size limit local processing. MP3 conversion also runs in your browser. CloudConvert is an optional video fallback." },
   { question: "Where can I find the downloaded Reel?", answer: "Check your browser’s downloads list or the download location selected on your device. The file saves to your device rather than a library on this website. If the download link has expired, process the original Facebook link again to get a fresh one." },
 ];
 
@@ -45,7 +45,7 @@ export function ReelsContent() {
       <span aria-hidden="true" className="grid size-16 place-items-center rounded-lg bg-chart-2/10 text-4xl">🎵</span>
       <div><h2 id="reels-mp3" className="text-2xl font-bold">Facebook Reels to MP3 — 320 kbps audio</h2>
       <p className="mt-4 text-sm leading-7 text-muted-foreground">Want the sound instead of the video? The MP3 option converts the Reel’s original audio into a playable 320 kbps MP3 file. Spoken words, background music and other sounds stay together as they appear in the source; this is not a vocal-removal or music-separation tool.</p>
-      <p className="mt-3 text-sm leading-7 text-muted-foreground">Press Download MP3 after the Reel is processed, wait for conversion and save the finished file. Encoding at 320 kbps does not improve a low-quality original recording. Conversion uses CloudConvert and depends on available credits.</p></div>
+      <p className="mt-3 text-sm leading-7 text-muted-foreground">Press Download MP3 after the Reel is processed, wait for conversion and save the finished file. Encoding at 320 kbps does not improve a low-quality original recording. Conversion runs locally in your browser.</p></div>
     </section>
 
     <section className="grid gap-8 pb-12 sm:grid-cols-2" aria-label="Device downloads and supported links">
