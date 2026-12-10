@@ -85,7 +85,7 @@ export function tiktokSlideMedia(id: string, variant: "photo" | "audio", url: st
 // Browser-side lookup: Tikwm allows CORS, so each visitor uses their own rate limit instead of the shared server IP.
 export async function resolveTikTokInBrowser(url: string): Promise<TikTokVideo | TikTokSlideshow | null> {
   try {
-    const response = await fetch("https://www.tikwm.com/api/", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ url }), signal: AbortSignal.timeout(20000) });
+    const response = await fetch("https://www.tikwm.com/api/", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ url }), signal: AbortSignal.timeout(4_000) });
     if (!response.ok) return null;
     const body = await response.json() as { code?: number; data?: { id?: unknown; title?: unknown; cover?: unknown; play?: unknown; wmplay?: unknown; size?: unknown; wm_size?: unknown; images?: unknown; music?: unknown; play_count?: unknown; comment_count?: unknown; share_count?: unknown; author?: { nickname?: unknown; unique_id?: unknown; avatar?: unknown } } };
     const data = body.data;

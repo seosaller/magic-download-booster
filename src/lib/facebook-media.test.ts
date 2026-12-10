@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { boundedAudioInput, isDownloadMediaUrl, MAX_AUDIO_INPUT_BYTES, pullFacebookMedia } from "./facebook-media.server";
-import { downloadFailure, isMp3Header, shouldVerifyMp3Start } from "./download-response";
+import { downloadFailure, isMp3Header, shouldVerifyMp3Start, verifiedMp3Stream } from "./download-response";
 const originalFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = originalFetch; });
 test("allows CloudConvert export hosts but rejects credentials, ports and non-HTTPS", () => {
@@ -37,4 +37,23 @@ test("failed iframe downloads relay visible errors without redirecting to a CDN"
   expect(response.headers.get("location")).toBeNull();
   expect(response.headers.get("cache-control")).toBe("no-store");
   expect(await response.text()).toContain('"type":"download-error"');
+});
+test("MP3 verification preserves bytes when the signature spans chunks", async () => {
+  const chunks = [[0x49], [0x44], [0x33, 0x01], [0x02]];
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const chunk of chunks) controller.enqueue(Uint8Array.from(chunk));
+      controller.close();
+    },
+  });
+  const verified = await verifiedMp3Stream(body);
+  expect(verified).toBeDefined();
+  expect([...new Uint8Array(await new Response(verified).arrayBuffer())]).toEqual(chunks.flat());
+});
+
+test("an upstream failure while opening an MP3 is handled", async () => {
+  const body = new ReadableStream<Uint8Array>({
+    pull(controller) { controller.error(new Error("upstream disconnected")); },
+  });
+  expect(await verifiedMp3Stream(body)).toBeUndefined();
 });

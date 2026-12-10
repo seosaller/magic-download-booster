@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { isDownloadMediaUrl, pullFacebookMedia } from "@/lib/facebook-media.server";
-import { downloadFailure, isMp3Header, shouldVerifyMp3Start } from "@/lib/download-response";
+import { downloadFailure, shouldVerifyMp3Start, verifiedMp3Stream } from "@/lib/download-response";
 
 export const Route = createFileRoute("/api/public/download")({
   server: {
@@ -30,8 +30,10 @@ export const Route = createFileRoute("/api/public/download")({
         }
 
         let upstream = await pull(true);
-        if (!upstream || (!upstream.ok && upstream.status !== 206))
+        if (range && !upstream?.ok) {
+          await upstream?.body?.cancel().catch(() => {});
           upstream = await pull(false);
+        }
 
         const ct = upstream?.headers.get("content-type") ?? "";
         const bad =
@@ -41,24 +43,18 @@ export const Route = createFileRoute("/api/public/download")({
 
         // Keep failures same-origin and visible rather than redirecting to a blocked CDN.
         if (bad || !upstream || !upstream.body) {
-          await upstream?.body?.cancel();
+          await upstream?.body?.cancel().catch(() => {});
           return downloadFailure(request, "The download source is unavailable or expired. Process the Facebook link again; if it still fails, try another available quality.");
         }
 
         // Never turn MP4/M4A bytes into an apparent MP3 by changing headers.
         let body: ReadableStream<Uint8Array> = upstream.body;
         if (type === "mp3" && shouldVerifyMp3Start(upstream.status, range)) {
-          const reader = body.getReader();
-          const first = await reader.read();
-          if (first.done || !isMp3Header(first.value)) {
-            await reader.cancel();
-            return downloadFailure(request, "The conversion service did not return an MP3 file. Convert the audio again.");
+          const verified = await verifiedMp3Stream(body);
+          if (!verified) {
+            return downloadFailure(request, "The MP3 is unavailable or could not be read. Convert the audio again.");
           }
-          body = new ReadableStream<Uint8Array>({
-            start(controller) { controller.enqueue(first.value); },
-            async pull(controller) { try { const next = await reader.read(); if (next.done) controller.close(); else controller.enqueue(next.value); } catch (error) { controller.error(error); } },
-            cancel(reason) { return reader.cancel(reason); },
-          });
+          body = verified;
         }
 
         const headers = new Headers();

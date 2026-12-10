@@ -381,7 +381,8 @@ export function DownloaderPage({ reels = false, language = "vi", title, intro, p
                     src={result.thumbnail}
                     alt={result.title ?? "Facebook video thumbnail"}
                     className="h-14 w-14 rounded-lg border border-border object-cover lg:h-auto lg:w-full"
-                    loading="lazy"
+                    fetchPriority="high"
+                    decoding="async"
                   />
                 )}
                 <div className="min-w-0 max-lg:contents">
@@ -493,7 +494,7 @@ export function DownloaderPage({ reels = false, language = "vi", title, intro, p
                     )}
 
                     {mp3.state === "done" && mp3.url ? (
-                      <DownloadButton language={language} href={dl(mp3.url, "mp3", `audio-${mp3Bitrate}kbps`)} variant="success" className="h-auto w-full whitespace-normal py-3 transition active:scale-[0.96]">
+                      <DownloadButton language={language} href={dl(mp3.url, "mp3", `audio-${mp3Bitrate}kbps`)} onMp3Retry={() => void onMp3()} variant="success" className="h-auto w-full whitespace-normal py-3 transition active:scale-[0.96]">
                         <Download />{t.download} MP3 · {mp3Bitrate} kbps{mp3.size ? ` · ${fmtSize(mp3.size)}` : ""}
                       </DownloadButton>
                     ) : (

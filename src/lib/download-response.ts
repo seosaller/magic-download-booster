@@ -14,3 +14,38 @@ export function downloadFailure(request: Request, message: string, status = 502)
   }
   return Response.json({ error: message }, { status, headers: { "Cache-Control": "no-store" } });
 }
+
+export async function verifiedMp3Stream(body: ReadableStream<Uint8Array>) {
+  const reader = body.getReader();
+  const prefix = new Uint8Array(3);
+  const chunks: Uint8Array[] = [];
+  let length = 0;
+  try {
+    while (length < prefix.length) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value.length) continue;
+      chunks.push(value);
+      const remaining = value.subarray(0, prefix.length - length);
+      prefix.set(remaining, length);
+      length += remaining.length;
+    }
+    if (isMp3Header(prefix.subarray(0, length))) {
+      return new ReadableStream<Uint8Array>({
+        start(controller) {
+          for (const chunk of chunks) controller.enqueue(chunk);
+        },
+        async pull(controller) {
+          const next = await reader.read();
+          if (next.done) controller.close();
+          else controller.enqueue(next.value);
+        },
+        cancel(reason) { return reader.cancel(reason); },
+      });
+    }
+  } catch {
+    // An upstream stream can fail before it delivers its first bytes.
+  }
+  await reader.cancel().catch(() => {});
+  return undefined;
+}

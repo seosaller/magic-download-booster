@@ -15,24 +15,25 @@ function retryDelay(response: Response) {
   return Math.max(RETRY_DELAY_MS, delay);
 }
 
-function requestExtraction(url: string) {
+function requestExtraction(url: string, signal: AbortSignal) {
   return fetch(EXTRACT_ENDPOINT, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ url }),
-    signal: AbortSignal.timeout(20_000),
+    signal,
   });
 }
 
 export async function extractGenDownload(url: string) {
-  const firstResponse = await requestExtraction(url).catch(() => null);
+  const deadline = AbortSignal.timeout(19_000);
+  const firstResponse = await requestExtraction(url, AbortSignal.any([deadline, AbortSignal.timeout(11_000)])).catch(() => null);
   let response = firstResponse;
   if (!firstResponse || TRANSIENT_STATUSES.has(firstResponse.status) || firstResponse.status === 429) {
     const delay = firstResponse ? retryDelay(firstResponse) : RETRY_DELAY_MS;
     if (delay !== null) {
       await firstResponse?.body?.cancel().catch(() => {});
       await new Promise(resolve => setTimeout(resolve, delay));
-      response = await requestExtraction(url).catch(() => null);
+      response = await requestExtraction(url, deadline).catch(() => null);
     }
   }
 
