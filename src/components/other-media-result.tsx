@@ -56,7 +56,7 @@ function TikTokResult({ video, language }: { video: TikTokVideo; language: Langu
 
   const options = [{ variant: "video", label: text.video, size: video.size }, ...(video.watermark ? [{ variant: "watermark", label: text.watermark, size: video.watermarkSize }] : [])];
   return <div className="grid min-w-0 grid-cols-[56px_minmax(0,1fr)] items-start gap-x-3 gap-y-4 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-5">
-    <img src={`/api/public/tiktok-download?id=${video.id}&variant=thumbnail`} referrerPolicy="no-referrer" onError={event => { const image = event.currentTarget; if (video.cover && image.src !== video.cover) image.src = video.cover; }} alt={t.thumbnail} className="h-14 w-14 shrink-0 rounded-lg border border-border bg-muted object-cover lg:h-auto lg:w-full" />
+    <PreviewThumbnail source={video.cover} fallback={`/api/public/tiktok-download?id=${video.id}&variant=thumbnail`} alt={t.thumbnail} />
     <div className="min-w-0 max-lg:contents">
       <div className="col-start-2 min-w-0 lg:mb-3"><h2 className="line-clamp-2 break-words text-sm font-semibold leading-5 lg:text-base lg:leading-6">{video.title}</h2>{video.author && <p className="mt-1 break-words text-xs leading-5 text-muted-foreground">{video.author}</p>}</div>
       <div className="col-span-2 flex min-w-0 flex-col gap-2">
@@ -64,7 +64,7 @@ function TikTokResult({ video, language }: { video: TikTokVideo; language: Langu
           <span className="min-w-0 break-words text-sm leading-6 lg:hidden">{option.label}{sizeLabel(option.size)}</span>
           <DownloadButton language={language} href={`/api/public/tiktok-download?id=${video.id}&variant=${option.variant}`} className="h-auto shrink-0 px-4 py-2 transition active:scale-[0.96] active:brightness-90 lg:w-full lg:whitespace-normal lg:py-3"><span className="lg:hidden">{t.download}</span><span className="hidden lg:inline">{option.label}{sizeLabel(option.size)}</span></DownloadButton>
         </div>)}
-        {mp3.status === "done" && mp3.url ? <DownloadButton language={language} href={`/api/public/download?type=mp3&name=tiktok-${video.id}&url=${encodeURIComponent(mp3.url)}`} variant="success" className="h-auto min-h-11 w-full whitespace-normal py-3 transition active:scale-[0.96]"><Download />{t.download} MP3 · 320 kbps{sizeLabel(mp3.size || 0)}</DownloadButton> : <Button variant="outline" disabled={mp3.status === "working"} onClick={() => void processMp3()} className="h-auto min-h-11 w-full whitespace-normal border-primary py-3 text-primary transition active:scale-[0.96] active:brightness-90">{mp3.status === "working" ? <LoaderCircle className="motion-safe:animate-spin" /> : <Music2 className="shrink-0 text-chart-2 [&_path]:stroke-chart-1 [&_circle]:fill-chart-2/20" />}{mp3.status === "working" ? `${t.mp3Working} · ${mp3.progress || 0}%` : mp3.status === "error" ? t.mp3Retry : `${t.download} MP3 · 320 kbps (${t.render})`}</Button>}
+        {mp3.status === "done" && mp3.url ? <DownloadButton language={language} href={`/api/public/download?type=mp3&name=tiktok-${video.id}&url=${encodeURIComponent(mp3.url)}`} onMp3Retry={() => void processMp3()} variant="success" className="h-auto min-h-11 w-full whitespace-normal py-3 transition active:scale-[0.96]"><Download />{t.download} MP3 · 320 kbps{sizeLabel(mp3.size || 0)}</DownloadButton> : <Button variant="outline" disabled={mp3.status === "working"} onClick={() => void processMp3()} className="h-auto min-h-11 w-full whitespace-normal border-primary py-3 text-primary transition active:scale-[0.96] active:brightness-90">{mp3.status === "working" ? <LoaderCircle className="motion-safe:animate-spin" /> : <Music2 className="shrink-0 text-chart-2 [&_path]:stroke-chart-1 [&_circle]:fill-chart-2/20" />}{mp3.status === "working" ? `${t.mp3Working} · ${mp3.progress || 0}%` : mp3.status === "error" ? t.mp3Retry : `${t.download} MP3 · 320 kbps (${t.render})`}</Button>}
         {mp3.error && <p role="alert" className="break-words text-sm leading-6 text-destructive">{mp3.error}</p>}
       </div>
     </div>
@@ -78,7 +78,7 @@ function SocialResult({ resolution, language }: { resolution: Exclude<NonFaceboo
   return <>
     {resolution.warning && <p role="status" className="mb-4 text-sm text-muted-foreground">{resolution.warning}</p>}
     {videos.map((video, videoIndex) => <div key={`${video.title}-${videoIndex}`} className={`grid min-w-0 items-start gap-x-3 gap-y-4 ${videoIndex > 0 ? "mt-6" : ""} ${video.thumbnail ? "grid-cols-[56px_minmax(0,1fr)] lg:grid-cols-[220px_minmax(0,1fr)]" : "grid-cols-1"} lg:gap-5`}>
-      {video.thumbnail && <img src={`/api/public/social-download?type=thumbnail&url=${encodeURIComponent(video.thumbnail)}`} alt={t.thumbnail} className="h-14 w-14 shrink-0 rounded-lg border border-border bg-muted object-cover lg:h-auto lg:w-full" />}
+      {video.thumbnail && <PreviewThumbnail source={video.thumbnail} fallback={`/api/public/social-download?type=thumbnail&url=${encodeURIComponent(video.thumbnail)}`} alt={t.thumbnail} />}
       <div className="min-w-0 max-lg:contents">
         <div className="min-w-0 lg:mb-3"><h2 className="line-clamp-2 break-words text-sm font-semibold leading-5 lg:text-base lg:leading-6">{video.title}</h2>{video.author && <p className="mt-1 break-words text-xs leading-5 text-muted-foreground">{video.author}</p>}</div>
         <div className="col-span-full flex min-w-0 flex-col gap-2">
@@ -97,4 +97,22 @@ function SocialResult({ resolution, language }: { resolution: Exclude<NonFaceboo
       </div>
     </div>)}
   </>;
+}
+
+
+function PreviewThumbnail({ source, fallback, alt }: { source: string; fallback: string; alt: string }) {
+  return (
+    <img
+      key={source || fallback}
+      src={source || fallback}
+      referrerPolicy="no-referrer"
+      fetchPriority="high"
+      decoding="async"
+      onError={({ currentTarget }) => {
+        if (source && currentTarget.src === source) currentTarget.src = fallback;
+      }}
+      alt={alt}
+      className="h-14 w-14 shrink-0 rounded-lg border border-border bg-muted object-cover lg:h-auto lg:w-full"
+    />
+  );
 }
