@@ -32,11 +32,15 @@ export async function getTikwmVideo(url: string): Promise<ResolvedPost> {
   if (cached && cached.expires > Date.now()) return cached.result;
   let parsed: z.SafeParseReturnType<unknown, z.infer<typeof responseSchema>> | undefined;
   let limited = false;
+  const deadline = AbortSignal.timeout(10_000);
   for (let attempt = 0; attempt < 3; attempt++) {
     if (attempt) await new Promise(resolve => setTimeout(resolve, 1100 * attempt));
-    const response = await fetch("https://www.tikwm.com/api/", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ url }), signal: AbortSignal.timeout(12000) });
+    const response = await fetch("https://www.tikwm.com/api/", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ url }), signal: deadline });
     limited = response.status === 429;
-    if (limited) continue;
+    if (limited) {
+      await response.body?.cancel();
+      continue;
+    }
     if (!response.ok) throw new Error("The TikTok download service is temporarily unavailable. Please try again.");
     const body: unknown = await response.json();
     parsed = responseSchema.safeParse(body);
