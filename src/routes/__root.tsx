@@ -82,6 +82,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "google", content: "notranslate" },
       { title: "FB Download Hub" },
       { name: "description", content: "Download public Facebook videos, reels and original MP3 audio." },
       { property: "og:title", content: "FB Download Hub" },
@@ -106,7 +107,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 function RootShell({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: state => state.location.pathname });
   return (
-    <html lang={languageFromPath(pathname)}>
+    <html lang={languageFromPath(pathname)} translate="no" className="notranslate">
       <head>
         <HeadContent />
       </head>
