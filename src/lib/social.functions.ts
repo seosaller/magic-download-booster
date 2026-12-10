@@ -14,8 +14,9 @@ export const fetchSocialVideo = createServerFn({ method: "POST" })
       if (data.platform === "threads") {
         const { resolveThreadsPost, extractThreadsVideos } = await import("./threads.server");
         try {
-          url = await resolveThreadsPost(url);
-          const videos = await extractThreadsVideos(url);
+          const signal = AbortSignal.timeout(8_000);
+          url = await resolveThreadsPost(url, signal);
+          const videos = await extractThreadsVideos(url, signal);
           if (videos.length) return { ok: true as const, videos, warning: "" };
         } catch (error) { console.error("Threads public extraction unavailable", error); }
       }
