@@ -46,16 +46,26 @@ export const startMp3 = createServerFn({ method: "POST" })
       const { boundedAudioInput, pullFacebookMedia } = await import("./facebook-media.server");
       // Fetch signed streams ourselves with the required referer, then upload bytes.
       // CloudConvert's URL importer may be blocked even when our proxy can read them.
-      let audioInput: Blob | undefined;
-      if (!data.tiktokId) {
-        const response = await pullFacebookMedia(source);
-        audioInput = await boundedAudioInput(response);
+      let audioInput: Blob;
+      if (data.tiktokId) {
+        const { pullTikTokMedia } = await import("./tiktok.server");
+        let media = await pullTikTokMedia(source, null).catch(() => undefined);
+        const fallback = `https://www.tikwm.com/video/media/play/${data.tiktokId}.mp4`;
+        if (!media?.ok && source !== fallback) {
+          await media?.body?.cancel().catch(() => {});
+          media = await pullTikTokMedia(fallback, null).catch(() => undefined);
+        }
+        if (!media) return { ok: false, code: "other", error: "The original audio could not be retrieved. Please process the link again." };
+        audioInput = await boundedAudioInput(media);
+      } else {
+        audioInput = await boundedAudioInput(await pullFacebookMedia(source));
       }
       const body = { ...mp3Job(source, data.bitrate), tasks: { ...mp3Job(source, data.bitrate).tasks, "in-audio": { operation: "import/upload", filename: "source.mp4" } } };
       const response = await fetch(`${API}/jobs`, {
         method: "POST",
         headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
         body: JSON.stringify(body),
+        signal: AbortSignal.timeout(15_000),
       });
       const json = await response.json() as { data?: { id?: string; tasks?: { name: string; result?: { form?: { url?: string; parameters?: Record<string, string> } } }[] }; code?: string; message?: string };
       if (!response.ok || !json.data?.id) {
@@ -68,14 +78,6 @@ export const startMp3 = createServerFn({ method: "POST" })
         // CloudConvert cannot reliably import TikTok's signed CDN URLs itself.
         const form = json.data.tasks?.find(task => task.name === "in-audio")?.result?.form;
         if (!form?.url || !form.parameters || !/^https:\/\//.test(form.url)) return { ok: false, code: "other", error: "MP3 upload could not start. Please try again." };
-        if (data.tiktokId) {
-          const { pullTikTokMedia } = await import("./tiktok.server");
-          let media = await pullTikTokMedia(source, null);
-          if (!media?.ok) media = await pullTikTokMedia(`https://www.tikwm.com/video/media/play/${data.tiktokId}.mp4`, null);
-          if (!media) return { ok: false, code: "other", error: "The original audio could not be retrieved. Please process the link again." };
-          audioInput = await boundedAudioInput(media);
-        }
-        if (!audioInput) return { ok: false, code: "other", error: "The original audio is missing." };
         const upload = new FormData();
         for (const [name, value] of Object.entries(form.parameters)) upload.append(name, value);
         upload.append("file", audioInput, "source.mp4");
@@ -188,6 +190,7 @@ export const renderStatus = createServerFn({ method: "POST" })
 
     const res = await fetch(`${API}/jobs/${data.jobId}?include=tasks`, {
       headers: { authorization: `Bearer ${key}` },
+      signal: AbortSignal.timeout(15_000),
     });
     const json = (await res.json()) as {
       data?: {
