@@ -11,14 +11,14 @@ import type { NonFacebookResolution } from "@/lib/media-resolver";
 
 function sizeLabel(bytes: number) { return bytes > 0 ? ` · ${(bytes / 1e6).toFixed(1)} MB` : ""; }
 
-export function OtherMediaResult({ resolution, language }: { resolution: NonFacebookResolution; language: Language }) {
+export function OtherMediaResult({ resolution, language, sourceUrl }: { resolution: NonFacebookResolution; language: Language; sourceUrl?: string }) {
   if (resolution.platform === "tiktok") {
     const post = resolution.video;
     return "photos" in post
       ? <TikTokSlideshowResult key={post.id} slideshow={post} language={language} />
       : <TikTokResult video={post} language={language} />;
   }
-  return <SocialResult resolution={resolution} language={language} />;
+  return <SocialResult resolution={resolution} language={language} sourceUrl={sourceUrl} />;
 }
 
 function TikTokResult({ video, language }: { video: TikTokVideo; language: Language }) {
@@ -75,7 +75,7 @@ function TikTokResult({ video, language }: { video: TikTokVideo; language: Langu
   </div>;
 }
 
-function SocialResult({ resolution, language }: { resolution: Exclude<NonFacebookResolution, { platform: "tiktok" }>; language: Language }) {
+function SocialResult({ resolution, language, sourceUrl }: { resolution: Exclude<NonFacebookResolution, { platform: "tiktok" }>; language: Language; sourceUrl?: string }) {
   const t = copy[language];
   const text = socialCopy(language, resolution.platform);
   const videos = resolution.videos;
@@ -90,7 +90,7 @@ function SocialResult({ resolution, language }: { resolution: Exclude<NonFaceboo
             <DownloadButton
               key={`${format.url}-${index}`}
               language={language}
-              href={`/api/public/social-download?name=${resolution.platform}-video${videos.length > 1 ? `-${videoIndex + 1}` : ""}&url=${encodeURIComponent(format.url)}`}
+              href={`/api/public/social-download?name=${resolution.platform}-video${videos.length > 1 ? `-${videoIndex + 1}` : ""}&url=${encodeURIComponent(format.url)}${sourceUrl ? `&source=${encodeURIComponent(sourceUrl)}&label=${encodeURIComponent(format.label)}` : ""}`}
               className="h-auto min-h-11 w-full whitespace-normal px-4 py-3 transition active:scale-[0.96]"
             >
               <Download />
