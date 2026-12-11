@@ -369,7 +369,7 @@ export function DownloaderPage({ reels = false, language = "vi", title, intro, p
                   <img
                     src={result.thumbnail}
                     alt={result.title ?? "Facebook video thumbnail"}
-                    className="h-14 w-14 rounded-lg border border-border object-cover lg:h-auto lg:w-full"
+                    className="h-14 w-14 rounded-lg border border-border object-cover lg:max-h-[260px] lg:w-full lg:object-cover"
                     fetchPriority="high"
                     decoding="async"
                   />
