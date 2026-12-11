@@ -41,25 +41,26 @@ function numberValue(value: unknown): number {
   return typeof value === "number" && Number.isFinite(value) ? value : 0;
 }
 
-// A media URL is usable only if it is a direct mp4 on a Twitter host.
-// Anything else is rejected, so a mirror response can never smuggle
-// in an arbitrary download URL.
 function validVideoUrl(value: unknown): string | null {
   if (typeof value !== "string" || !value) return null;
+  if (isGenDownloadMediaUrl(value)) return value;
   let parsed: URL;
   try {
     parsed = new URL(value);
   } catch {
     return null;
   }
-  if (parsed.protocol !== "https:") return null;
-  if (!parsed.pathname.toLowerCase().includes(".mp4")) return null;
-  if (!isGenDownloadMediaUrl(value)) return null;
+  if (
+    parsed.hostname !== "video.twimg.com" &&
+    !parsed.hostname.endsWith(".video.twimg.com")
+  ) {
+    return null;
+  }
   return value;
 }
 
 function labelForWidth(width: number): string {
-  return width > 0 ? `${width}p` : "HD";
+  return `${Math.round(width)}p`;
 }
 
 function buildVideo(
@@ -68,45 +69,38 @@ function buildVideo(
   thumbnail: string,
   formats: GenFormat[],
 ): GenVideo | null {
-  const seen = new Set<string>();
-  const deduped = formats.filter((format) => {
-    if (!format.url || seen.has(format.url)) return false;
-    seen.add(format.url);
-    return true;
-  });
-  if (deduped.length === 0) return null;
-  return { title, author, thumbnail, formats: deduped };
+  const sorted = [...formats].sort(
+    (a, b) => Number.parseInt(b.label, 10) - Number.parseInt(a.label, 10),
+  );
+  if (!sorted.length) return null;
+  return { title, author, thumbnail, formats: sorted };
 }
 
-// vxTwitter: media_extended entries are one video variant each.
 export function parseVxTwitter(body: unknown): GenVideo | null {
   const data = asRecord(body);
   if (!data) return null;
   const title = textValue(data.text) || "Twitter video";
-  const author =
-    textValue(data.user_screen_name) || textValue(data.user_name);
-  let thumbnail = "";
+  const author = textValue(data.author_name) || textValue(data.author_name);
+  const media = asRecord(data.media_extended);
+  const thumbnail = textValue(media?.thumbnail_url);
   const formats: GenFormat[] = [];
-  for (const media of asArray(data.media_extended)) {
-    const item = asRecord(media);
-    if (!item || item.type !== "video") continue;
+  for (const video of asArray(media?.videos)) {
+    const item = asRecord(video);
+    if (!item) continue;
     const url = validVideoUrl(item.url);
     if (!url) continue;
-    const size = asRecord(item.size);
-    const width = numberValue(size?.width);
-    if (!thumbnail) thumbnail = textValue(item.thumbnail_url);
-    formats.push({
-      label: labelForWidth(width),
-      ext: "mp4",
-      size: 0,
-      url,
-    });
+    const label = labelForWidth(numberValue(item.size?.width));
+    formats.push({ label, ext: "mp4", size: 0, url });
   }
   return buildVideo(title, author, thumbnail, formats);
 }
 
-// fxTwitter: each video lists its mp4 formats at several bitrates;
-// keep only the highest-bitrate variant per resolution.
+// fxTwitter: each video lists its mp4 formats at several bitrates, and
+// the mp4 URL itself carries the variant size (.../vid/avc1/<W>x<H>/...).
+// Derive the resolution from that URL when present so one video can
+// yield 720p + 480p + 320p, and keep only the highest-bitrate variant
+// per resolution. m3u8 formats (container "m3u8") are never mp4 and
+// are excluded, as are any non-twimg URLs (see validVideoUrl).
 export function parseFxTwitter(body: unknown): GenVideo | null {
   const data = asRecord(body);
   if (!data) return null;
@@ -115,69 +109,103 @@ export function parseFxTwitter(body: unknown): GenVideo | null {
   const authorRecord = asRecord(tweet.author);
   const title = textValue(tweet.text) || "Twitter video";
   const author =
-    textValue(authorRecord?.screen_name) || textValue(authorRecord?.name);
+    textValue(authorRecord?.name) || textValue(authorRecord?.screen_name);
   const media = asRecord(tweet.media);
   let thumbnail = "";
-  const formats: GenFormat[] = [];
+  const best = new Map<string, { format: GenFormat; bitrate: number }>();
   for (const video of asArray(media?.videos)) {
     const item = asRecord(video);
     if (!item) continue;
-    const width = numberValue(item.width);
-    const label = labelForWidth(width);
     if (!thumbnail) thumbnail = textValue(item.thumbnail_url);
-    const best = new Map<string, { format: GenFormat; bitrate: number }>();
-    const candidates = asArray(item.formats);
-    if (candidates.length > 0) {
-      for (const candidate of candidates) {
-        const formatRecord = asRecord(candidate);
-        if (!formatRecord || formatRecord.container !== "mp4") continue;
-        const url = validVideoUrl(formatRecord.url);
-        if (!url) continue;
-        const bitrate = numberValue(formatRecord.bitrate);
-        const existing = best.get(label);
-        if (!existing || bitrate > existing.bitrate) {
-          best.set(label, {
-            format: { label, ext: "mp4", size: 0, url },
-            bitrate,
-          });
-        }
+    const fallbackWidth = numberValue(item.width);
+    const formats = asArray(item.formats);
+    for (const candidate of formats) {
+      const formatRecord = asRecord(candidate);
+      if (!formatRecord || formatRecord.container !== "mp4") continue;
+      if (
+        typeof formatRecord.ext === "string" &&
+        formatRecord.ext !== "mp4"
+      ) {
+        continue;
       }
-    } else {
-      const url = validVideoUrl(item.url);
-      if (url) {
+      const url = validVideoUrl(formatRecord.url);
+      if (!url) continue;
+      const dims = url.match(/\/(\d+)x(\d+)\//);
+      const width = dims ? Number(dims[1]) : fallbackWidth;
+      const label = labelForWidth(width);
+      const bitrate = numberValue(formatRecord.bitrate);
+      const existing = best.get(label);
+      if (!existing || bitrate > existing.bitrate) {
         best.set(label, {
           format: { label, ext: "mp4", size: 0, url },
-          bitrate: 0,
+          bitrate,
         });
       }
     }
-    for (const { format } of best.values()) formats.push(format);
+    // fx videos without a formats list expose a single direct url.
+    if (formats.length === 0) {
+      const url = validVideoUrl(item.url);
+      if (url) {
+        const label = labelForWidth(fallbackWidth);
+        if (!best.has(label)) {
+          best.set(label, {
+            format: { label, ext: "mp4", size: 0, url },
+            bitrate: 0,
+          });
+        }
+      }
+    }
   }
+  const formats = [...best.values()].map(({ format }) => format);
   return buildVideo(title, author, thumbnail, formats);
 }
 
 async function fetchMirrorJson(
-  base: string,
+  baseUrl: string,
   ref: TwitterStatusRef,
 ): Promise<unknown | null> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
-    const response = await fetch(
-      `${base}/${ref.username}/status/${ref.statusId}`,
-      {
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-        headers: { Accept: "application/json" },
-      },
+    const res = await fetch(
+      `${baseUrl}/${ref.username}/status/${ref.statusId}`,
+      { signal: controller.signal, headers: { Accept: "application/json" } },
     );
-    if (!response.ok) return null;
-    return (await response.json()) as unknown;
+    if (!res.ok) return null;
+    return await res.json();
   } catch {
     return null;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
-// Tries vxTwitter first, then fxTwitter. Throws only when neither
-// mirror returns a usable video, so callers can fall back to
-// GenDownload.
+// Merge the vx and fx formats, keeping the highest-bitrate mp4 per
+// resolution. vx formats carry no bitrate, so an fx variant for the
+// same resolution wins the tie: fx already kept only its highest-
+// bitrate variant per resolution in parseFxTwitter.
+function mergeTwitterFormats(
+  vx: GenVideo | null,
+  fx: GenVideo | null,
+): GenFormat[] {
+  const byLabel = new Map<string, GenFormat>();
+  for (const format of vx?.formats ?? []) byLabel.set(format.label, format);
+  for (const format of fx?.formats ?? []) byLabel.set(format.label, format);
+  return [...byLabel.values()].sort(
+    (a, b) => Number.parseInt(b.label, 10) - Number.parseInt(a.label, 10),
+  );
+}
+
+// Fetch BOTH mirrors in parallel (10s timeout each, via
+// Promise.allSettled) and merge their formats, so a tweet shows every
+// resolution either provider returns (e.g. 720p + 480p + 320p from fx,
+// plus vx's 720p). vx metadata is preferred, fx metadata is the
+// fallback. Throws when BOTH mirrors fail (or return no usable
+// video): both callers treat that as "no mirror result" and fall back
+// to GenDownload — media-resolver catches it and calls the server, and
+// getTwitterVideo() catches it to null before its GenDownload step.
+// (Returning null here would break the browser path: media-resolver
+// returns [local] without a null check, so a null would reach the UI.)
 export async function resolveTwitterInBrowser(url: string): Promise<GenVideo> {
   const ref = parseTwitterStatusUrl(url);
   if (!ref) {
@@ -185,11 +213,23 @@ export async function resolveTwitterInBrowser(url: string): Promise<GenVideo> {
       "Could not extract this video. Please check the link and try again.",
     );
   }
-  const vx = parseVxTwitter(await fetchMirrorJson(VX_TWITTER_API, ref));
-  if (vx) return vx;
-  const fx = parseFxTwitter(await fetchMirrorJson(FX_TWITTER_API, ref));
-  if (fx) return fx;
-  throw new Error(
-    "Twitter video is unavailable from the mirror providers. Please try the server download or try again shortly.",
-  );
+  const [vxResult, fxResult] = await Promise.allSettled([
+    fetchMirrorJson(VX_TWITTER_API, ref).then(parseVxTwitter),
+    fetchMirrorJson(FX_TWITTER_API, ref).then(parseFxTwitter),
+  ]);
+  const vx = vxResult.status === "fulfilled" ? vxResult.value : null;
+  const fx = fxResult.status === "fulfilled" ? fxResult.value : null;
+  const formats = mergeTwitterFormats(vx, fx);
+  const base = vx ?? fx;
+  if (!base || formats.length === 0) {
+    throw new Error(
+      "Could not extract this video. Please check the link and try again.",
+    );
+  }
+  return {
+    title: base.title,
+    author: base.author,
+    thumbnail: base.thumbnail,
+    formats,
+  };
 }
