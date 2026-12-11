@@ -81,7 +81,7 @@ function SocialResult({ resolution, language }: { resolution: Exclude<NonFaceboo
   const videos = resolution.videos;
   return <>
     {resolution.warning && <p role="status" className="mb-4 text-sm text-muted-foreground">{resolution.warning}</p>}
-    {videos.map((video, videoIndex) => <div key={`${video.title}-${videoIndex}`} className={`grid min-w-0 items-start gap-x-3 gap-y-4 ${videoIndex > 0 ? "mt-6" : ""} ${video.thumbnail ? "grid-cols-[56px_minmax(0,1fr)] lg:grid-cols-[220px_minmax(0,1fr)]" : "grid-cols-1"} lg:gap-5`}>
+    {videos.map((video, videoIndex) => <div key={`${video.title}-${videoIndex}`} className={`grid min-w-0 items-start gap-x-3 gap-y-4 ${videoIndex > 0 ? "mt-6" : ""} ${video.thumbnail ? "grid-cols-[56px_minmax(0,1fr)] lg:grid-cols-[180px_minmax(0,1fr)]" : "grid-cols-1"} lg:gap-5`}>
       {video.thumbnail && <PreviewThumbnail source={video.thumbnail} fallback={`/api/public/social-download?type=thumbnail&url=${encodeURIComponent(video.thumbnail)}`} alt={t.thumbnail} />}
       <div className="min-w-0 max-lg:contents">
         <div className="min-w-0 lg:mb-3"><h2 className="line-clamp-2 break-words text-sm font-semibold leading-5 lg:text-base lg:leading-6">{video.title}</h2>{video.author && <p className="mt-1 break-words text-xs leading-5 text-muted-foreground">{video.author}</p>}</div>
@@ -116,7 +116,7 @@ function PreviewThumbnail({ source, fallback, alt }: { source: string; fallback:
         if (source && currentTarget.src === source) currentTarget.src = fallback;
       }}
       alt={alt}
-      className="h-14 w-14 shrink-0 rounded-lg border border-border bg-muted object-cover lg:h-[220px] lg:w-full lg:object-cover"
+      className="h-14 w-14 shrink-0 rounded-lg border border-border bg-muted object-cover lg:max-h-[260px] lg:w-full lg:object-cover"
     />
   );
 }
