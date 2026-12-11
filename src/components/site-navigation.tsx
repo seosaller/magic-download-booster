@@ -68,7 +68,7 @@ export function SiteFooter() {
     { to: tiktokPaths[language], label: tiktokCopy[language].title },
     { to: tiktokSlideshowPaths[language], label: tiktokToolCopy[language].slideshow.title },
     { to: tiktokPaths[language], hash: "mp3", label: tiktokToolCopy[language].mp3.title },
-    ...socialPlatforms.map(platform => ({ to: socialPaths[language][platform], label: socialCopy(language, platform).title })),
+    ...socialPlatforms.map(platform => ({ to: socialPaths[language][platform], label: socialCopy(language, platform).title, hash: undefined })),
   ];
   const info = [
     { to: "/about", label: t.about },
@@ -81,7 +81,7 @@ export function SiteFooter() {
   return <footer className="mt-auto bg-foreground px-4 py-8 text-center text-sm text-background">
     <nav aria-label="Footer navigation" className="mx-auto mb-3 grid max-w-5xl grid-cols-2 gap-x-2 sm:grid-cols-3 lg:grid-cols-4">
       {tools.map(tool => <Button asChild variant="ghost" key={tool.to + (tool.hash ?? "")} className={linkClass}>
-        <Link to={tool.to} hash={tool.hash} activeOptions={{ exact: true, includeHash: true }}>{tool.label}</Link>
+        <Link to={tool.to} {...(tool.hash ? { hash: tool.hash } : {})} activeOptions={{ exact: true, includeHash: true }}>{tool.label}</Link>
       </Button>)}
     </nav>
     <nav aria-label="Site information and policies" className="mx-auto mb-4 flex max-w-3xl flex-wrap justify-center gap-x-2 border-t border-background/20 pt-3">

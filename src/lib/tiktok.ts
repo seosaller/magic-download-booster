@@ -83,13 +83,25 @@ export function tiktokSlideMedia(id: string, variant: "photo" | "audio", url: st
 }
 
 // Browser-side lookup: Tikwm allows CORS, so each visitor uses their own rate limit instead of the shared server IP.
-export async function resolveTikTokInBrowser(url: string): Promise<TikTokVideo | TikTokSlideshow | null> {
+export function canonicalTikTokPost(value: string): { url: string; id: string; kind: "video" | "photo" } | null {
+  if (!tiktokLinkSchema.safeParse(value).success) return null;
+  const parsed = new URL(value);
+  const match = /^\/@([^/]+)\/(video|photo)\/(\d{10,25})\/?$/.exec(parsed.pathname);
+  if (!match?.[1] || !match[3] || (match[2] !== "video" && match[2] !== "photo")) return null;
+  return { url: `https://www.tiktok.com/@${match[1]}/${match[2]}/${match[3]}`, id: match[3], kind: match[2] };
+}
+
+export const TIKTOK_BROWSER_TIMEOUT_MS = 12_000;
+export async function resolveTikTokInBrowser(url: string, resolveShort?: (url: string) => Promise<string>): Promise<TikTokVideo | TikTokSlideshow | null> {
   try {
-    const response = await fetch("https://www.tikwm.com/api/", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ url }), signal: AbortSignal.timeout(4_000) });
+    const post = canonicalTikTokPost(url) ?? (resolveShort ? canonicalTikTokPost(await resolveShort(url)) : null);
+    if (!post) return null;
+    url = post.url;
+    const response = await fetch("https://www.tikwm.com/api/", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ url }), signal: AbortSignal.timeout(TIKTOK_BROWSER_TIMEOUT_MS) });
     if (!response.ok) return null;
     const body = await response.json() as { code?: number; data?: { id?: unknown; title?: unknown; cover?: unknown; play?: unknown; wmplay?: unknown; size?: unknown; wm_size?: unknown; images?: unknown; music?: unknown; play_count?: unknown; comment_count?: unknown; share_count?: unknown; author?: { nickname?: unknown; unique_id?: unknown; avatar?: unknown } } };
     const data = body.data;
-    if (body.code !== 0 || !data || typeof data.id !== "string" || !/^\d{10,25}$/.test(data.id)) return null;
+    if (body.code !== 0 || !data || data.id !== post.id) return null;
     if (Array.isArray(data.images) && data.images.length) return tiktokSlideshow({ ...data, id: data.id });
     if (/\/photo\/\d+/.test(new URL(url).pathname)) return null;
     if (typeof data.play !== "string" || !isTikTokMediaUrl(data.play)) return null;

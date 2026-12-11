@@ -1,6 +1,6 @@
 import { useServerFn } from "@tanstack/react-start";
 import { fetchFbVideo, type FbResult } from "./fbdl.functions";
-import { fetchTikTok } from "./tiktok.functions";
+import { fetchTikTok, resolveTikTokLink } from "./tiktok.functions";
 import { fetchSocialVideo } from "./social.functions";
 import { resolveTikTokInBrowser, type TikTokVideo, type TikTokSlideshow } from "./tiktok";
 import type { GenVideo } from "./gendownload";
@@ -18,11 +18,14 @@ export type NonFacebookResolution = Exclude<MediaResolution, { platform: "facebo
 export function useMediaResolver() {
   const facebook = useServerFn(fetchFbVideo);
   const tiktok = useServerFn(fetchTikTok);
+  const canonicalTikTok = useServerFn(resolveTikTokLink);
   const social = useServerFn(fetchSocialVideo);
 
   return async (url: string, platform: DownloaderPlatform): Promise<MediaResolution> => {
     if (platform === "facebook") return { platform, result: await facebook({ data: { url } }) };
     if (platform === "tiktok") {
+      const canonical = await canonicalTikTok({ data: { url } });
+      url = canonical.url;
       // Browser-first avoids the shared server rate limit and a slow server retry chain.
       const local = await resolveTikTokInBrowser(url);
       if (local) return { platform, video: local };

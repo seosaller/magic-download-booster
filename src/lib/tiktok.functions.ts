@@ -2,6 +2,13 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { tiktokLinkSchema } from "./tiktok";
 
+export const resolveTikTokLink = createServerFn({ method: "POST" })
+  .inputValidator((input: unknown) => z.object({ url: tiktokLinkSchema }).parse(input))
+  .handler(async ({ data }) => {
+    const { resolveTikTokCanonical } = await import("./tiktok.server");
+    return await resolveTikTokCanonical(data.url);
+  });
+
 export const fetchTikTok = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => z.object({ url: tiktokLinkSchema }).parse(input))
   .handler(async ({ data }) => {

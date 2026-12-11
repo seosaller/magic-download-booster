@@ -27,5 +27,5 @@ it("uses GenDownload as the alternative when Tikwm cannot resolve", async () => 
   const result = await getTikTokVideo("https://www.tiktok.com/@user/video/7000000000000000999");
   expect(result.video.size).toBe(2004627);
   expect(result.play).toBe("https://dl.gendownload.com/api/stream?t=test&i=0");
-  expect(calls).toBe(2);
+  expect(calls).toBe(4);
 });

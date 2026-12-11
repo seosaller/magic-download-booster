@@ -50,3 +50,5 @@
 - [x] Detect every supported platform URL on every downloader route while preserving route content, validation and stale-request safety.
 - [x] Reduce extraction and download-start latency without bypassing conversions, security checks or existing fallbacks.
 - [x] Test mixed-platform routes, MP4/MP3 and available higher-resolution downloads at phone, tablet and desktop sizes; record timings and limitations in LATENCY-VERIFICATION.md.
+- [ ] Fix TikTok canonical short links, per-attempt deadlines, immediate provider fallback, and browser-first timeout.
+- [ ] Verify supplied TikTok link, provider failure regression tests, and unchanged UI/MP3 flow.

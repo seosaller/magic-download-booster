@@ -51,7 +51,7 @@ export function DownloaderPage({ reels = false, language = "vi", title, intro, p
 
   function isSavedVideo(source: NativeSource) {
     return savedVideo?.label === source.label &&
-      savedVideo.width === source.width &&
+      (savedVideo as typeof savedVideo & { width?: number }).width === source.width &&
       savedVideo.height === source.height;
   }
 
