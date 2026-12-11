@@ -116,7 +116,7 @@ function PreviewThumbnail({ source, fallback, alt }: { source: string; fallback:
         if (source && currentTarget.src === source) currentTarget.src = fallback;
       }}
       alt={alt}
-      className="h-14 w-14 shrink-0 rounded-lg border border-border bg-muted object-contain lg:max-h-[260px] lg:w-full lg:object-contain"
+      className="h-14 w-14 shrink-0 rounded-lg border border-border object-contain lg:h-[260px] lg:w-auto lg:max-w-full lg:object-contain"
     />
   );
 }
