@@ -151,3 +151,113 @@ export async function extractGenDownload(url: string): Promise<GenVideo> {
   pendingRequests.set(url, request);
   return request;
 }
+
+// Full browser User-Agent: Twitter's CDN rejects the bare "Mozilla/5.0"
+// string the old proxy sent.
+const BROWSER_USER_AGENT =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
+
+function isTwitterMediaHostname(hostname: string): boolean {
+  return (
+    hostname === "video.twimg.com" ||
+    hostname.endsWith(".video.twimg.com") ||
+    hostname === "pbs.twimg.com" ||
+    hostname.endsWith(".pbs.twimg.com")
+  );
+}
+
+function mediaRequestHeaders(
+  url: string,
+  range: string | null,
+  fallbackReferer: string,
+): Record<string, string> {
+  let referer = fallbackReferer;
+  try {
+    if (isTwitterMediaHostname(new URL(url).hostname)) referer = "https://x.com/";
+  } catch {
+    // Keep the fallback referer for unparseable URLs; the allowlist
+    // check in pullGenMedia rejects them before any request is made.
+  }
+  const headers: Record<string, string> = {
+    "User-Agent": BROWSER_USER_AGENT,
+    Referer: referer,
+    Accept: "video/*,image/*,*/*;q=0.8",
+  };
+  if (range) headers.Range = range;
+  return headers;
+}
+
+// Restored: commit 08fc7bd deleted this function while the
+// social-download route still imports it, so every media download
+// threw and the route returned a tiny JSON error file instead of
+// video bytes. It is also hardened for Twitter media:
+// video.twimg.com / pbs.twimg.com are fetched with Referer
+// https://x.com/ (not gendownload.com) and a full browser User-Agent,
+// the browser Range header is NOT forwarded on the first attempt
+// (Twitter's CDN rejects Range + foreign-Referer combinations and
+// returns empty responses), and the upstream response is verified
+// (ok, video/image content-type, content-length > 0 when present)
+// before it is returned, so an empty upstream can never be streamed
+// to the user as a 0-byte file.
+export async function pullGenMedia(
+  target: string,
+  range: string | null,
+  referer = "https://gendownload.com/",
+) {
+  let url = target;
+  for (let attempt = 0; attempt < 6; attempt++) {
+    if (!isGenDownloadMediaUrl(url)) throw new Error("Unsupported media address.");
+    const response = await fetch(url, {
+      redirect: "manual",
+      headers: mediaRequestHeaders(url, null, referer),
+      signal: AbortSignal.timeout(60000),
+    });
+    if (response.status >= 300 && response.status < 400) {
+      const location = response.headers.get("location");
+      if (!location) throw new Error("Missing media redirect.");
+      await response.body?.cancel();
+      url = new URL(location, url).href;
+      continue;
+    }
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new Error(`Media download failed (HTTP ${response.status}).`);
+    }
+    const contentType = response.headers.get("content-type") || "";
+    if (
+      contentType &&
+      !/^(video|image|application\/octet-stream)/i.test(contentType)
+    ) {
+      await response.body?.cancel();
+      throw new Error("Media download returned an unexpected format.");
+    }
+    const contentLength = response.headers.get("content-length");
+    if (contentLength !== null && Number(contentLength) <= 0) {
+      await response.body?.cancel();
+      throw new Error("Media download returned no data.");
+    }
+    // The first fetch succeeded and the media is verified. Only now,
+    // if the browser asked for a byte range, re-fetch with Range so a
+    // resumed or seeking client gets a proper 206; if that ranged
+    // fetch is not usable, fall through to the verified full response.
+    if (range) {
+      const ranged = await fetch(url, {
+        redirect: "manual",
+        headers: mediaRequestHeaders(url, range, referer),
+        signal: AbortSignal.timeout(60000),
+      }).catch(() => null);
+      if (ranged && (ranged.status === 206 || ranged.status === 200)) {
+        const rangedLength = ranged.headers.get("content-length");
+        if (rangedLength === null || Number(rangedLength) > 0) {
+          await response.body?.cancel();
+          return ranged;
+        }
+        await ranged.body?.cancel();
+      } else if (ranged) {
+        await ranged.body?.cancel();
+      }
+    }
+    return response;
+  }
+  throw new Error("Too many media redirects.");
+}
