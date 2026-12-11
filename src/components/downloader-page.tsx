@@ -361,7 +361,7 @@ export function DownloaderPage({ reels = false, language = "vi", title, intro, p
               </p>
             )}
 
-            {resolution && resolution.platform !== "facebook" && <OtherMediaResult resolution={resolution} language={language} />}
+            {resolution && resolution.platform !== "facebook" && <OtherMediaResult resolution={resolution} language={language} sourceUrl={url} />}
 
             {result?.ok && (
               <div className="grid grid-cols-[56px_minmax(0,1fr)] gap-x-3 gap-y-4 lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-5">
