@@ -180,26 +180,27 @@ async function fetchMirrorJson(
   }
 }
 
-// Merge the vx and fx formats, keeping the highest-bitrate mp4 per
-// resolution. vx formats carry no bitrate, so an fx variant for the
-// same resolution wins the tie: fx already kept only its highest-
-// bitrate variant per resolution in parseFxTwitter.
-function mergeTwitterFormats(
+// The merged result must be EXACTLY the fx format list when fx
+// succeeds: for this tweet that is 720p + 480p + 320p, in that order,
+// with the same labels ("720p", "480p", "320p") and the same mp4
+// download behaviour as the old GenDownload result. A naive union of
+// vx + fx could add extra resolutions or change the order, so fx's
+// formats are used as-is and vx's formats are only the fallback when
+// fx fails or returns no usable format.
+function pickTwitterFormats(
   vx: GenVideo | null,
   fx: GenVideo | null,
 ): GenFormat[] {
-  const byLabel = new Map<string, GenFormat>();
-  for (const format of vx?.formats ?? []) byLabel.set(format.label, format);
-  for (const format of fx?.formats ?? []) byLabel.set(format.label, format);
-  return [...byLabel.values()].sort(
+  const formats = fx?.formats.length ? fx.formats : (vx?.formats ?? []);
+  return [...formats].sort(
     (a, b) => Number.parseInt(b.label, 10) - Number.parseInt(a.label, 10),
   );
 }
 
 // Fetch BOTH mirrors in parallel (10s timeout each, via
-// Promise.allSettled) and merge their formats, so a tweet shows every
-// resolution either provider returns (e.g. 720p + 480p + 320p from fx,
-// plus vx's 720p). vx metadata is preferred, fx metadata is the
+// Promise.allSettled). The result uses fx's formats when fx succeeds
+// (exactly 720p + 480p + 320p for this tweet) and vx's single format
+// only when fx fails; vx metadata is preferred, fx metadata is the
 // fallback. Throws when BOTH mirrors fail (or return no usable
 // video): both callers treat that as "no mirror result" and fall back
 // to GenDownload — media-resolver catches it and calls the server, and
@@ -219,7 +220,7 @@ export async function resolveTwitterInBrowser(url: string): Promise<GenVideo> {
   ]);
   const vx = vxResult.status === "fulfilled" ? vxResult.value : null;
   const fx = fxResult.status === "fulfilled" ? fxResult.value : null;
-  const formats = mergeTwitterFormats(vx, fx);
+  const formats = pickTwitterFormats(vx, fx);
   const base = vx ?? fx;
   if (!base || formats.length === 0) {
     throw new Error(
