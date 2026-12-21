@@ -62,6 +62,7 @@ export function DownloaderPage({ reels = false, language = "vi", title, intro, p
   const [pasteError, setPasteError] = useState("");
   const [linkError, setLinkError] = useState("");
   const [acceptedPaste, setAcceptedPaste] = useState(false);
+  const progressDialog = useRef<HTMLDialogElement>(null);
   const urlInput = useRef<HTMLInputElement>(null);
   const resultsPanel = useRef<HTMLElement>(null);
   const localController = useRef<AbortController | null>(null);
@@ -90,6 +91,14 @@ export function DownloaderPage({ reels = false, language = "vi", title, intro, p
     if (saved) setApiKey(saved);
   }, []);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const converting = render.state === "working" || mp3.state === "working";
+  useEffect(() => {
+    const dialog = progressDialog.current;
+    if (!dialog || !converting) return;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [converting]);
+
   const mp3Controller = useRef<AbortController | null>(null);
   const mp3File = useRef<string | null>(null);
   function clearMp3() {
@@ -204,9 +213,21 @@ export function DownloaderPage({ reels = false, language = "vi", title, intro, p
       }
       setResolution(previous => previous?.platform === "facebook" ? { ...previous, result: { ...previous.result, render: source } } : previous);
       assertLocalVideoSize(source.size ?? 0);
-      const output = await mergeBrowserVideo(source.video, source.audio, controller.signal, (progress) => {
+      const merge = (source: NonNullable<typeof selected> | NonNullable<NonNullable<typeof result>["render"]>) => mergeBrowserVideo(source.video, source.audio, controller.signal, (progress) => {
         if (requestVersion.current === version && !controller.signal.aborted) setRender({ state: "working", progress });
       }, source.height, "width" in source && typeof source.width === "number" ? source.width : undefined);
+      let output;
+      try {
+        output = await merge(source);
+      } catch (error) {
+        if (controller.signal.aborted || !result?.originalUrl || !(error instanceof Error) || !/source is unavailable/.test(error.message)) throw error;
+        const fresh = await run({ data: { url: result.originalUrl } });
+        controller.signal.throwIfAborted();
+        const match = fresh.sources?.find(item => item.label === source?.label && item.height === source?.height);
+        if (!match) throw error;
+        assertLocalVideoSize(match.size ?? 0);
+        output = await merge(match);
+      }
       if (requestVersion.current !== version || controller.signal.aborted) { URL.revokeObjectURL(output.url); return; }
       localFile.current = output.url;
       setRender({ state: "done", progress: 100, url: output.url, size: output.size });
@@ -273,6 +294,25 @@ export function DownloaderPage({ reels = false, language = "vi", title, intro, p
   return (
     <div className="min-h-screen bg-background">
 
+      <dialog ref={progressDialog} aria-labelledby="conversion-title"
+        className="fixed inset-0 m-auto w-[min(92vw,26rem)] rounded-2xl bg-card p-6 text-card-foreground shadow-xl backdrop:bg-black/50">
+        <div className="flex items-center gap-3">
+          <LoaderCircle className="size-5 animate-spin text-primary" />
+          <h2 id="conversion-title" className="flex-1 font-semibold">
+            {render.state === "working" ? t.workingVideo : t.mp3Working}
+          </h2>
+          <button type="button" aria-label="Minimize" onClick={() => progressDialog.current?.close()}><X /></button>
+        </div>
+        {[render, mp3].map((job, index) => job.state === "working" && (
+          <div key={index} className="mt-4">
+            <p role="status" className="text-sm">{index ? "MP3" : "MP4"} · {Math.round(job.progress)}%</p>
+            <progress className="mt-2 h-2 w-full accent-primary" max={100} value={job.progress} />
+          </div>
+        ))}
+        {render.state === "working" && <p className="mt-3 text-xs text-muted-foreground">{t.processingNote}</p>}
+      </dialog>
+      {converting && <button type="button" className="fixed bottom-4 right-4 z-50 rounded-full bg-primary px-4 py-2 text-primary-foreground shadow-lg"
+        onClick={() => progressDialog.current?.showModal()}>{t.processing} {Math.round((render.state === "working" ? render : mp3).progress)}%</button>}
       <section className="hero-gradient px-4 py-10 sm:py-12 lg:py-16">
         <div className="mx-auto max-w-3xl text-center">
           <h1 className="text-2xl font-bold text-primary-foreground sm:text-3xl lg:text-4xl">
@@ -430,22 +470,6 @@ export function DownloaderPage({ reels = false, language = "vi", title, intro, p
                       return <Button type="button" variant="outline" disabled title="This source does not supply a verified native 2K or 1080p stream." className="h-auto whitespace-normal border-primary px-4 py-3 text-primary"><Download />2K · Not available</Button>;
                     })()}
 
-                    {render.state === "working" && (
-                      <div className="rounded-lg border border-border p-4">
-                        <p className="text-sm font-semibold">
-                          {t.workingVideo} {Math.round(render.progress)}%
-                        </p>
-                        <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-muted">
-                          <div
-                            className="h-full rounded-full bg-primary transition-all"
-                            style={{ width: `${render.progress}%` }}
-                          />
-                        </div>
-                        <p className="mt-2 text-xs text-muted-foreground">
-                          {t.processingNote}
-                        </p>
-                      </div>
-                    )}
 
                     {render.state === "done" && render.url && (
                       <DownloadButton
