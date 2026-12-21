@@ -1,6 +1,7 @@
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { fetchFbVideo } from "@/lib/fbdl.functions";
+import { parsePrivateFacebookHtml } from "@/lib/facebook-html";
 import { startRender, renderStatus } from "@/lib/render.functions";
 import { mp3Source } from "@/lib/mp3";
 import type { NativeSource } from "@/lib/facebook-streams";
@@ -42,6 +43,9 @@ export function DownloaderPage({ reels = false, language = "vi", title, intro, p
   const begin = useServerFn(startRender);
   const check = useServerFn(renderStatus);
   const [url, setUrl] = useState("");
+  const [mode, setMode] = useState<"public" | "private">("public");
+  const [pageSource, setPageSource] = useState("");
+  const [sourceError, setSourceError] = useState("");
   const [loading, setLoading] = useState(false);
   const [resolution, setResolution] = useState<MediaResolution | null>(null);
   const [requestError, setRequestError] = useState("");
@@ -64,6 +68,7 @@ export function DownloaderPage({ reels = false, language = "vi", title, intro, p
   const [acceptedPaste, setAcceptedPaste] = useState(false);
   const progressDialog = useRef<HTMLDialogElement>(null);
   const urlInput = useRef<HTMLInputElement>(null);
+  const sourceInput = useRef<HTMLTextAreaElement>(null);
   const resultsPanel = useRef<HTMLElement>(null);
   const localController = useRef<AbortController | null>(null);
   const localFile = useRef<string | null>(null);
@@ -117,6 +122,58 @@ export function DownloaderPage({ reels = false, language = "vi", title, intro, p
       requestVersion.current += 1;
     };
   }, []);
+
+  function switchMode(next: "public" | "private") {
+    if (next === mode) return;
+    setMode(next);
+    setPasteError("");
+    setLinkError("");
+    setSourceError("");
+    setAcceptedPaste(false);
+    setRequestError("");
+  }
+
+  function onPrivateSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (loading) return;
+    if (!pageSource.trim()) {
+      setSourceError(t.privateEmpty);
+      sourceInput.current?.focus();
+      return;
+    }
+    clearLocalVideo();
+    clearMp3();
+    if (timer.current) clearTimeout(timer.current);
+    requestVersion.current += 1;
+    setSourceError("");
+    setRequestError("");
+    setRender({ state: "idle", progress: 0 });
+    setMp3({ state: "idle", progress: 0 });
+    const parsed = parsePrivateFacebookHtml(pageSource, t.privateNotFound);
+    if (!parsed.ok) {
+      setResolution(null);
+      setSourceError(parsed.error ?? t.privateNotFound);
+      return;
+    }
+    setResolution({ platform: "facebook", result: parsed });
+  }
+
+  async function pasteSource() {
+    setPasteError("");
+    setSourceError("");
+    try {
+      if (!navigator.clipboard?.readText) throw new Error("Clipboard unavailable");
+      const text = await navigator.clipboard.readText();
+      if (!text.trim()) {
+        setPasteError("Your clipboard is empty. Copy the page source first, or paste it into the box manually.");
+        return;
+      }
+      setPageSource(text);
+    } catch {
+      setPasteError("Clipboard access was denied. Please paste the page source into the box manually.");
+    }
+    sourceInput.current?.focus();
+  }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -322,10 +379,33 @@ export function DownloaderPage({ reels = false, language = "vi", title, intro, p
             {intro ?? (reels ? t.reelsIntro : t.videoIntro)}
           </p>
 
+          <div className="mt-6 inline-flex rounded-xl bg-black/15 p-1 backdrop-blur-sm" role="tablist" aria-label="Download mode">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === "public"}
+              onClick={() => switchMode("public")}
+              className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition sm:text-sm ${mode === "public" ? "bg-card text-foreground shadow-sm" : "text-primary-foreground/85 hover:text-primary-foreground"}`}
+            >
+              {t.publicTab}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === "private"}
+              onClick={() => switchMode("private")}
+              className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition sm:text-sm ${mode === "private" ? "bg-card text-foreground shadow-sm" : "text-primary-foreground/85 hover:text-primary-foreground"}`}
+            >
+              {t.privateTab}
+            </button>
+          </div>
+
+          {mode === "public" ? (
+          <>
           <form
             onSubmit={onSubmit}
             noValidate
-            className="mt-6 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-xl bg-card p-2 shadow-card lg:flex"
+            className="mt-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-xl bg-card p-2 shadow-card lg:flex"
           >
             <input
               type="url"
@@ -383,6 +463,54 @@ export function DownloaderPage({ reels = false, language = "vi", title, intro, p
           {(example ?? (title ? "" : reels ? t.reelExample : "Ex. https://www.facebook.com/watch?v=554413541934974 or https://fb.watch/lMDZjV1O0t/")) && <p className="mt-3 break-words text-xs leading-5 text-primary-foreground/80">
             {example ?? (reels ? t.reelExample : "Ex. https://www.facebook.com/watch?v=554413541934974 or https://fb.watch/lMDZjV1O0t/")}
           </p>}
+          </>
+          ) : (
+          <div className="mt-4 text-left">
+            <form onSubmit={onPrivateSubmit} noValidate className="rounded-xl bg-card p-3 shadow-card">
+              <textarea
+                ref={sourceInput}
+                rows={4}
+                value={pageSource}
+                onChange={(e) => { setPageSource(e.target.value); setSourceError(""); setPasteError(""); }}
+                aria-invalid={Boolean(sourceError)}
+                aria-label={t.privatePlaceholder}
+                placeholder={t.privatePlaceholder}
+                className="w-full resize-y rounded-lg border border-border bg-background/50 p-3 font-mono text-xs text-foreground outline-none focus:border-primary placeholder:font-sans placeholder:text-sm placeholder:text-muted-foreground"
+              />
+              <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
+                <Button
+                  type="button"
+                  variant={pageSource ? "destructive" : "outline"}
+                  onClick={() => {
+                    if (pageSource) { setPageSource(""); setSourceError(""); setPasteError(""); sourceInput.current?.focus(); }
+                    else void pasteSource();
+                  }}
+                  className={`h-10 gap-2 px-4 transition active:scale-[0.96] ${pageSource ? "" : "text-primary"}`}
+                >
+                  {pageSource ? <X /> : <Clipboard />}
+                  <span>{pageSource ? t.clear : t.paste}</span>
+                </Button>
+                <Button
+                  type="submit"
+                  className="h-10 rounded-lg px-6 text-sm font-semibold transition active:scale-[0.96]"
+                >
+                  {t.privateButton}
+                </Button>
+              </div>
+            </form>
+            {sourceError && <p role="alert" className="mt-3 rounded-lg bg-card px-3 py-2 text-sm leading-6 text-destructive">{sourceError}</p>}
+            {pasteError && <p role="alert" className="mt-2 text-sm text-primary-foreground">{pasteError}</p>}
+            <div className="mt-4 rounded-xl bg-black/15 p-4 text-xs leading-6 text-primary-foreground/90 backdrop-blur-sm sm:text-sm">
+              <h2 className="font-semibold text-primary-foreground">{t.privateGuideTitle}</h2>
+              <ol className="mt-2 list-decimal space-y-1 pl-5">
+                {t.privateGuideSteps.map((step, i) => (
+                  <li key={i}>{step}</li>
+                ))}
+              </ol>
+              <p className="mt-2 text-xs text-primary-foreground/80">{t.privateGuideNote}</p>
+            </div>
+          </div>
+          )}
         </div>
       </section>
 
