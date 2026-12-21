@@ -53,18 +53,18 @@ function firstMatch(html: string, patterns: RegExp[]) {
 
 export function parseFacebookHtml(html: string): FbResult {
   const hd = firstMatch(html, [
-    /"browser_native_hd_url":"([^"]+)"/,
-    /"playable_url_quality_hd":"([^"]+)"/,
-    /hd_src_no_ratelimit:"([^"]+)"/,
-    /hd_src:"([^"]+)"/,
-    /"hd_src":"([^"]+)"/,
+    /"browser_native_hd_url"\s*:\s*"([^"]+)"/,
+    /"playable_url_quality_hd"\s*:\s*"([^"]+)"/,
+    /hd_src_no_ratelimit\s*:\s*"([^"]+)"/,
+    /hd_src\s*:\s*"([^"]+)"/,
+    /"hd_src"\s*:\s*"([^"]+)"/,
   ]);
   const sd = firstMatch(html, [
-    /"browser_native_sd_url":"([^"]+)"/,
-    /"playable_url":"([^"]+)"/,
-    /sd_src_no_ratelimit:"([^"]+)"/,
-    /sd_src:"([^"]+)"/,
-    /"sd_src":"([^"]+)"/,
+    /"browser_native_sd_url"\s*:\s*"([^"]+)"/,
+    /"playable_url"\s*:\s*"([^"]+)"/,
+    /sd_src_no_ratelimit\s*:\s*"([^"]+)"/,
+    /sd_src\s*:\s*"([^"]+)"/,
+    /"sd_src"\s*:\s*"([^"]+)"/,
   ]);
   const thumbnail = firstMatch(html, [
     /"preferred_thumbnail":\{"image":\{"uri":"([^"]+)"/,

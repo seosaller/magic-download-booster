@@ -5,7 +5,7 @@ import { parsePrivateFacebookHtml } from "@/lib/facebook-html";
 import { startRender, renderStatus } from "@/lib/render.functions";
 import { mp3Source } from "@/lib/mp3";
 import type { NativeSource } from "@/lib/facebook-streams";
-import { visibleDownloadLinks, visibleNativeSources } from "@/lib/facebook-download-options";
+import { fallbackVideoSource, visibleDownloadLinks, visibleNativeSources } from "@/lib/facebook-download-options";
 import { MAX_FACEBOOK_LINK_LENGTH } from "@/lib/facebook-link";
 import { detectDownloaderPlatform, downloaderLinkError } from "@/lib/media-link";
 import { useMediaResolver, type MediaResolution } from "@/lib/media-resolver";
@@ -625,6 +625,22 @@ export function DownloaderPage({ reels = false, defaultMode = "public", language
                         </DownloadButton>
                       </div>
                     ))}
+                    {(() => {
+                      const fallback = fallbackVideoSource(result.sources ?? [], result.links);
+                      if (!fallback || isSavedVideo(fallback)) return null;
+                      return (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={render.state === "working"}
+                          onClick={() => void onFreeRender(fallback)}
+                          className="h-auto whitespace-normal border-primary px-4 py-3 text-primary transition active:scale-[0.96]"
+                        >
+                          <Download />
+                          {t.download} {fallback.label} ({fallback.width}×{fallback.height}{fallback.size ? ` · ~${fmtSize(fallback.size)}` : ""})
+                        </Button>
+                      );
+                    })()}
 
                     {visibleNativeSources(result.sources ?? []).filter(source => !isSavedVideo(source)).map(source => (
                       <Button
@@ -643,6 +659,22 @@ export function DownloaderPage({ reels = false, defaultMode = "public", language
                         )
                       </Button>
                     ))}
+                    {(() => {
+                      const fallback = fallbackVideoSource(result.sources ?? [], result.links);
+                      if (!fallback || isSavedVideo(fallback)) return null;
+                      return (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={render.state === "working"}
+                          onClick={() => void onFreeRender(fallback)}
+                          className="h-auto whitespace-normal border-primary px-4 py-3 text-primary transition active:scale-[0.96]"
+                        >
+                          <Download />
+                          {t.download} {fallback.label} ({fallback.width}×{fallback.height}{fallback.size ? ` · ~${fmtSize(fallback.size)}` : ""})
+                        </Button>
+                      );
+                    })()}
 
 
                     {render.state === "done" && render.url && (

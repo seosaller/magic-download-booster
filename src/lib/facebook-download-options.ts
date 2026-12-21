@@ -15,11 +15,12 @@ const isTwoKOrHigher = (width: number | undefined, height: number) => Math.min(w
 
 export type FullHdReplacement<T> = { kind: "native"; source: NativeSource } | { kind: "link"; link: T };
 
-/** When the source has no genuine 2K/4K, offer its real 1080p (Full HD) file instead. */
-export function fullHdReplacement<T extends { quality: string }>(sources: NativeSource[], links: T[]): FullHdReplacement<T> | undefined {
-  if (sources.some(source => isTwoKOrHigher(source.width, source.height)) || links.some(link => /^(2K|4K|1440p|2160p)/i.test(link.quality))) return undefined;
-  const native = sources.find(source => Math.min(source.width || source.height, source.height) === 1080);
-  if (native) return { kind: "native", source: native };
-  const link = links.find(item => isFullHdQuality(item.quality));
-  return link ? { kind: "link", link } : undefined;
+/** When no direct HD link is available, pick a 720p (or fastest) native DASH stream so video download stays available. */
+export function fallbackVideoSource<T extends { quality: string }>(sources: NativeSource[], links: T[]): NativeSource | undefined {
+  if (visibleDownloadLinks(links).some(link => /^hd$/i.test(link.quality))) return undefined;
+  if (visibleNativeSources(sources).length > 0) return undefined;
+  const edge = (source: NativeSource) => Math.min(source.width || source.height, source.height);
+  const hd720OrLess = sources.filter(source => edge(source) <= 720).sort((a, b) => edge(b) - edge(a));
+  if (hd720OrLess[0]) return hd720OrLess[0];
+  return [...sources].sort((a, b) => edge(a) - edge(b))[0];
 }
