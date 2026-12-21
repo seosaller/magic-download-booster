@@ -18,7 +18,7 @@ import { HomeContent } from "@/components/home-content";
 import { ReelsContent } from "@/components/reels-content";
 import { copy, type Language } from "@/lib/i18n";
 import { LocalizedContent } from "@/components/localized-content";
-import { Download, Music, LoaderCircle, Clipboard, X, CircleCheck } from "lucide-react";
+import { Download, Music, LoaderCircle, Clipboard, X, CircleCheck, Upload } from "lucide-react";
 
 type RenderUi = {
   state: "idle" | "working" | "done" | "error";
@@ -44,8 +44,10 @@ export function DownloaderPage({ reels = false, defaultMode = "public", language
   const check = useServerFn(renderStatus);
   const [url, setUrl] = useState("");
   const [mode, setMode] = useState<"public" | "private">(defaultMode);
-  const [pageSource, setPageSource] = useState("");
+  const [hasSource, setHasSource] = useState(false);
+  const [sourceLocked, setSourceLocked] = useState(false);
   const [sourceError, setSourceError] = useState("");
+  const rawSourceRef = useRef("");
   const [loading, setLoading] = useState(false);
   const [resolution, setResolution] = useState<MediaResolution | null>(null);
   const [requestError, setRequestError] = useState("");
@@ -69,6 +71,7 @@ export function DownloaderPage({ reels = false, defaultMode = "public", language
   const progressDialog = useRef<HTMLDialogElement>(null);
   const urlInput = useRef<HTMLInputElement>(null);
   const sourceInput = useRef<HTMLTextAreaElement>(null);
+  const sourceFileInput = useRef<HTMLInputElement>(null);
   const resultsPanel = useRef<HTMLElement>(null);
   const localController = useRef<AbortController | null>(null);
   const localFile = useRef<string | null>(null);
@@ -133,10 +136,41 @@ export function DownloaderPage({ reels = false, defaultMode = "public", language
     setRequestError("");
   }
 
+  function applyLoadedSource(text: string) {
+    setSourceError("");
+    setPasteError("");
+    if (text.length > 20_000) {
+      rawSourceRef.current = text;
+      setSourceLocked(true);
+      if (sourceInput.current) {
+        sourceInput.current.value = `✓ Page source loaded (${(text.length / 1024 / 1024).toFixed(2)} MB) — click ${t.privateButton}`;
+      }
+    } else {
+      rawSourceRef.current = "";
+      setSourceLocked(false);
+      if (sourceInput.current) sourceInput.current.value = text;
+    }
+    setHasSource(Boolean(text.trim()));
+  }
+
+  function clearSourceInput() {
+    rawSourceRef.current = "";
+    setSourceLocked(false);
+    setHasSource(false);
+    setSourceError("");
+    setPasteError("");
+    if (sourceInput.current) {
+      sourceInput.current.value = "";
+      sourceInput.current.focus();
+    }
+    if (sourceFileInput.current) sourceFileInput.current.value = "";
+  }
+
   function onPrivateSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (loading) return;
-    if (!pageSource.trim()) {
+    const content = rawSourceRef.current || sourceInput.current?.value || "";
+    if (!content.trim()) {
       setSourceError(t.privateEmpty);
       sourceInput.current?.focus();
       return;
@@ -149,7 +183,7 @@ export function DownloaderPage({ reels = false, defaultMode = "public", language
     setRequestError("");
     setRender({ state: "idle", progress: 0 });
     setMp3({ state: "idle", progress: 0 });
-    const parsed = parsePrivateFacebookHtml(pageSource, t.privateNotFound);
+    const parsed = parsePrivateFacebookHtml(content, t.privateNotFound);
     if (!parsed.ok) {
       setResolution(null);
       setSourceError(parsed.error ?? t.privateNotFound);
@@ -168,7 +202,7 @@ export function DownloaderPage({ reels = false, defaultMode = "public", language
         setPasteError("Your clipboard is empty. Copy the page source first, or paste it into the box manually.");
         return;
       }
-      setPageSource(text);
+      applyLoadedSource(text);
     } catch {
       setPasteError("Clipboard access was denied. Please paste the page source into the box manually.");
     }
@@ -470,25 +504,60 @@ export function DownloaderPage({ reels = false, defaultMode = "public", language
               <textarea
                 ref={sourceInput}
                 rows={4}
-                value={pageSource}
-                onChange={(e) => { setPageSource(e.target.value); setSourceError(""); setPasteError(""); }}
+                defaultValue=""
+                readOnly={sourceLocked}
+                onChange={(e) => {
+                  if (sourceLocked) return;
+                  rawSourceRef.current = "";
+                  setHasSource(Boolean(e.target.value.trim()));
+                  setSourceError("");
+                  setPasteError("");
+                }}
+                onPaste={(e) => {
+                  const text = e.clipboardData.getData("text/plain");
+                  if (!text) return;
+                  if (text.length > 20_000 || sourceLocked) {
+                    e.preventDefault();
+                    applyLoadedSource(text);
+                  }
+                }}
                 aria-invalid={Boolean(sourceError)}
                 aria-label={t.privatePlaceholder}
                 placeholder={t.privatePlaceholder}
                 className="w-full resize-y rounded-lg border border-border bg-background/50 p-3 font-mono text-xs text-foreground outline-none focus:border-primary placeholder:font-sans placeholder:text-sm placeholder:text-muted-foreground"
               />
+              <input
+                ref={sourceFileInput}
+                type="file"
+                accept=".html,.htm,.txt,text/html,text/plain"
+                className="hidden"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  applyLoadedSource(await file.text());
+                }}
+              />
               <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
                 <Button
                   type="button"
-                  variant={pageSource ? "destructive" : "outline"}
+                  variant="outline"
+                  onClick={() => sourceFileInput.current?.click()}
+                  className="h-10 gap-2 px-4 text-primary transition active:scale-[0.96]"
+                >
+                  <Upload />
+                  <span>.html / .txt</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant={hasSource ? "destructive" : "outline"}
                   onClick={() => {
-                    if (pageSource) { setPageSource(""); setSourceError(""); setPasteError(""); sourceInput.current?.focus(); }
+                    if (hasSource) clearSourceInput();
                     else void pasteSource();
                   }}
-                  className={`h-10 gap-2 px-4 transition active:scale-[0.96] ${pageSource ? "" : "text-primary"}`}
+                  className={`h-10 gap-2 px-4 transition active:scale-[0.96] ${hasSource ? "" : "text-primary"}`}
                 >
-                  {pageSource ? <X /> : <Clipboard />}
-                  <span>{pageSource ? t.clear : t.paste}</span>
+                  {hasSource ? <X /> : <Clipboard />}
+                  <span>{hasSource ? t.clear : t.paste}</span>
                 </Button>
                 <Button
                   type="submit"

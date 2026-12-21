@@ -98,8 +98,26 @@ export function parseFacebookHtml(html: string): FbResult {
   return { ok: true, title, thumbnail, links, render, sources, audio: sources[0]?.audio, fullHd: sources.find(source => Math.min(source.width || source.height, source.height) === 1080) };
 }
 
+function extractRelevantHtml(html: string): string {
+  if (html.length <= 200_000) return html;
+  const parts: string[] = [];
+  const headMatches = html.match(/<(?:title\b[^>]*>[\s\S]*?<\/title>|meta\b[^>]*>)/gi);
+  if (headMatches) parts.push(headMatches.join("\n"));
+  const marker = /playable_url|dash_manifest|representation_id|hd_src|sd_src|browser_native_|preferred_thumbnail/;
+  for (const script of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)) {
+    const body = script[1];
+    if (body && marker.test(body)) parts.push(body);
+  }
+  return parts.length ? parts.join("\n") : html;
+}
+
 export function parsePrivateFacebookHtml(html: string, notFoundMessage: string): FbResult {
-  const parsed = parseFacebookHtml(html);
+  const focused = extractRelevantHtml(html);
+  const parsed = parseFacebookHtml(focused);
+  if (!parsed.ok && focused !== html) {
+    const fallback = parseFacebookHtml(html);
+    if (fallback.ok) return { ...fallback, extractedAt: Date.now() };
+  }
   if (!parsed.ok) {
     return { ok: false, links: [], error: notFoundMessage };
   }
