@@ -1,19 +1,21 @@
 import type { FFmpeg } from "@ffmpeg/ffmpeg";
 import coreURL from "../../node_modules/@ffmpeg/core/dist/esm/ffmpeg-core.js?url";
-import wasmAsset from "../../public/wasm/ffmpeg-core.wasm.asset.json";
+import localWasmURL from "../../node_modules/@ffmpeg/core/dist/esm/ffmpeg-core.wasm?url";
 import classWorkerURL from "./video-worker?worker&url";
 import { tiktokSlideMedia, type TikTokSlideshow } from "./tiktok";
 import { assertLocalVideoSize, videoMergeArgs } from "./video-merge";
 
 const cdnWasmUrl = "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm/ffmpeg-core.wasm";
+const unpkgWasmUrl = "https://unpkg.com/@ffmpeg/core@0.12.10/dist/esm/ffmpeg-core.wasm";
 
 async function loadVideoEngine(ffmpeg: FFmpeg, signal: AbortSignal, onFallback?: () => void) {
+  const workerURL = new URL(classWorkerURL, location.href).href;
   async function load(wasmURL: string, limit: number, script = new URL(coreURL, location.href).href) {
     signal.throwIfAborted();
     let timeout: ReturnType<typeof setTimeout> | undefined;
     try {
       await Promise.race([
-        ffmpeg.load({ coreURL: script, wasmURL, classWorkerURL }, { signal }),
+        ffmpeg.load({ coreURL: script, wasmURL, classWorkerURL: workerURL }, { signal }),
         new Promise<never>((_, reject) => {
           timeout = setTimeout(() => reject(new Error("MP4 engine load timed out.")), limit);
         }),
@@ -26,19 +28,25 @@ async function loadVideoEngine(ffmpeg: FFmpeg, signal: AbortSignal, onFallback?:
     }
   }
 
-  try {
-    await load(wasmAsset.url, 12_000);
-  } catch {
-    signal.throwIfAborted();
-    onFallback?.();
+  const attempts: [string, number, string?][] = [
+    [new URL(localWasmURL, location.href).href, 30_000],
+    [cdnWasmUrl, 45_000],
+    [cdnWasmUrl, 45_000, cdnWasmUrl.replace(/\.wasm$/, ".js")],
+    [unpkgWasmUrl, 45_000, unpkgWasmUrl.replace(/\.wasm$/, ".js")],
+  ];
+
+  let lastError: unknown;
+  for (const [index, [wasm, limit, script]] of attempts.entries()) {
     try {
-      await load(cdnWasmUrl, 40_000);
-    } catch {
+      await load(wasm, limit, script);
+      return;
+    } catch (error) {
+      lastError = error;
       signal.throwIfAborted();
-      onFallback?.();
-      await load(cdnWasmUrl, 45_000, cdnWasmUrl.replace(/\.wasm$/, ".js"));
+      if (index < attempts.length - 1) onFallback?.();
     }
   }
+  throw lastError;
 }
 
 export async function mergeBrowserVideo(video: string, audio: string, signal: AbortSignal, progress: (value: number) => void, expectedHeight?: number, expectedWidth?: number): Promise<{ url: string; size: number }> {
@@ -47,7 +55,7 @@ export async function mergeBrowserVideo(video: string, audio: string, signal: Ab
   const controller = new AbortController();
   const stop = () => { controller.abort(); ffmpeg.terminate(); };
   signal.addEventListener("abort", stop, { once: true });
-  const timeout = setTimeout(stop, 180_000);
+  const timeout = setTimeout(stop, 300_000);
   let total = 0;
   async function readMedia(url: string) {
     const response = await fetch(`/api/public/download?type=mp4&url=${encodeURIComponent(url)}`, { signal: controller.signal, redirect: "error", cache: "no-store" });
@@ -91,7 +99,7 @@ export async function mergeBrowserVideo(video: string, audio: string, signal: Ab
     await ffmpeg.writeFile("audio.m4a", audioData);
     progress(65);
     ffmpeg.on("progress", ({ progress: value }) => progress(Math.min(95, 65 + Math.max(0, value) * 30)));
-    const code = await ffmpeg.exec(videoMergeArgs(), 120_000);
+    const code = await ffmpeg.exec(videoMergeArgs(), 180_000);
     if (code !== 0) throw new Error("Free video processing failed. Try CloudConvert or download HD/SD instead.");
     const output = await ffmpeg.readFile("output.mp4");
     if (typeof output === "string" || !output.byteLength) throw new Error("The processed video is empty. Please try again.");
@@ -106,8 +114,9 @@ export async function mergeBrowserVideo(video: string, audio: string, signal: Ab
     progress(100);
     return { url: URL.createObjectURL(blob), size: blob.size };
   } catch (error) {
+    if (signal.aborted) throw new Error("Video processing cancelled.");
     if (controller.signal.aborted) throw new Error("Free video processing stopped or took too long. Try CloudConvert or download HD/SD instead.");
-    if (error instanceof Error && /too large|source is unavailable|processing failed|processed video is empty|advertised resolution|verify the processed video resolution/.test(error.message)) throw error;
+    if (error instanceof Error && /too large|source is unavailable|processing failed|processed video is empty|advertised resolution|verify the processed video resolution|failed to start/.test(error.message)) throw error;
     throw new Error("The video could not be merged on this device. Try CloudConvert or HD/SD.");
   } finally {
     clearTimeout(timeout);
