@@ -8,16 +8,54 @@ import { assertLocalVideoSize, videoMergeArgs } from "./video-merge";
 const cdnWasmUrl = "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm/ffmpeg-core.wasm";
 const unpkgWasmUrl = "https://unpkg.com/@ffmpeg/core@0.12.10/dist/esm/ffmpeg-core.wasm";
 
-async function loadVideoEngine(ffmpeg: FFmpeg, signal: AbortSignal, onFallback?: () => void) {
+let cachedWasmBlob: Blob | undefined;
+
+async function fetchWasmBlob(url: string, signal: AbortSignal, limit: number, onProgress?: (ratio: number) => void): Promise<Blob> {
+  if (cachedWasmBlob) {
+    onProgress?.(1);
+    return cachedWasmBlob;
+  }
+  const timeoutSignal = AbortSignal.timeout(limit);
+  const combined = AbortSignal.any([signal, timeoutSignal]);
+  const response = await fetch(url, { signal: combined, cache: "force-cache" });
+  if (!response.ok || !response.body) {
+    throw new Error(`Failed to fetch WASM (${response.status})`);
+  }
+  const total = Number(response.headers.get("content-length") ?? 32_232_419);
+  const reader = response.body.getReader();
+  const chunks: Uint8Array<ArrayBuffer>[] = [];
+  let loaded = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      loaded += value.byteLength;
+      chunks.push(new Uint8Array(value));
+      if (total > 0) onProgress?.(Math.min(1, loaded / total));
+    }
+  } catch (error) {
+    await reader.cancel().catch(() => {});
+    throw error;
+  }
+  const blob = new Blob(chunks, { type: "application/wasm" });
+  cachedWasmBlob = blob;
+  return blob;
+}
+
+async function loadVideoEngine(ffmpeg: FFmpeg, signal: AbortSignal, onProgress?: (percent: number) => void) {
   const workerURL = new URL(classWorkerURL, location.href).href;
-  async function load(wasmURL: string, limit: number, script = new URL(coreURL, location.href).href) {
+  async function load(wasmSource: string, limit: number, script = new URL(coreURL, location.href).href) {
     signal.throwIfAborted();
+    const blob = await fetchWasmBlob(wasmSource, signal, limit, ratio => {
+      onProgress?.(Math.round(5 + ratio * 13));
+    });
+    const wasmObjectURL = URL.createObjectURL(blob);
     let timeout: ReturnType<typeof setTimeout> | undefined;
     try {
       await Promise.race([
-        ffmpeg.load({ coreURL: script, wasmURL, classWorkerURL: workerURL }, { signal }),
+        ffmpeg.load({ coreURL: script, wasmURL: wasmObjectURL, classWorkerURL: workerURL }, { signal }),
         new Promise<never>((_, reject) => {
-          timeout = setTimeout(() => reject(new Error("MP4 engine load timed out.")), limit);
+          timeout = setTimeout(() => reject(new Error("MP4 engine load timed out.")), 30_000);
         }),
       ]);
     } catch (error) {
@@ -25,25 +63,25 @@ async function loadVideoEngine(ffmpeg: FFmpeg, signal: AbortSignal, onFallback?:
       throw error;
     } finally {
       clearTimeout(timeout);
+      URL.revokeObjectURL(wasmObjectURL);
     }
   }
 
   const attempts: [string, number, string?][] = [
-    [new URL(localWasmURL, location.href).href, 30_000],
-    [cdnWasmUrl, 45_000],
-    [cdnWasmUrl, 45_000, cdnWasmUrl.replace(/\.wasm$/, ".js")],
-    [unpkgWasmUrl, 45_000, unpkgWasmUrl.replace(/\.wasm$/, ".js")],
+    [new URL(localWasmURL, location.href).href, 120_000],
+    [cdnWasmUrl, 120_000],
+    [cdnWasmUrl, 120_000, cdnWasmUrl.replace(/\.wasm$/, ".js")],
+    [unpkgWasmUrl, 120_000, unpkgWasmUrl.replace(/\.wasm$/, ".js")],
   ];
 
   let lastError: unknown;
-  for (const [index, [wasm, limit, script]] of attempts.entries()) {
+  for (const [wasm, limit, script] of attempts) {
     try {
       await load(wasm, limit, script);
       return;
     } catch (error) {
       lastError = error;
       signal.throwIfAborted();
-      if (index < attempts.length - 1) onFallback?.();
     }
   }
   throw lastError;
@@ -85,7 +123,7 @@ export async function mergeBrowserVideo(video: string, audio: string, signal: Ab
     progress(5);
     // Conversion still requires complete inputs, but engine startup and both
     // bounded media reads no longer wait for one another.
-    const loading = loadVideoEngine(ffmpeg, controller.signal, () => progress(8)).catch(() => {
+    const loading = loadVideoEngine(ffmpeg, controller.signal, value => progress(value)).catch(() => {
       throw new Error("Video processing failed to start after trying the backup engine. Use CloudConvert or HD/SD.");
     });
     const media = Promise.all([readMedia(video), readMedia(audio)]).catch(error => {
@@ -167,7 +205,7 @@ export async function renderTikTokSlideshow(
     canvas.height = 1280;
     const context = canvas.getContext("2d");
     if (!context) throw new Error("Slideshow rendering is unavailable in this browser.");
-    await loadVideoEngine(ffmpeg, controller.signal, () => progress(5));
+    await loadVideoEngine(ffmpeg, controller.signal, value => progress(value));
     progress(10);
     const frames: string[] = [];
     for (let offset = 0; offset < slideshow.photos.length; offset += 3) {
