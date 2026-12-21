@@ -5,7 +5,7 @@ import { parsePrivateFacebookHtml } from "@/lib/facebook-html";
 import { startRender, renderStatus } from "@/lib/render.functions";
 import { mp3Source } from "@/lib/mp3";
 import type { NativeSource } from "@/lib/facebook-streams";
-import { fullHdReplacement, visibleDownloadLinks, visibleNativeSources } from "@/lib/facebook-download-options";
+import { visibleDownloadLinks, visibleNativeSources } from "@/lib/facebook-download-options";
 import { MAX_FACEBOOK_LINK_LENGTH } from "@/lib/facebook-link";
 import { detectDownloaderPlatform, downloaderLinkError } from "@/lib/media-link";
 import { useMediaResolver, type MediaResolution } from "@/lib/media-resolver";
@@ -643,29 +643,6 @@ export function DownloaderPage({ reels = false, defaultMode = "public", language
                         )
                       </Button>
                     ))}
-                    {(() => {
-                      const sources = result.sources ?? [];
-                      if (sources.some(source => Math.min(source.width || source.height, source.height) >= 1440) || visibleDownloadLinks(result.links).some(link => /^(2K|4K|1440p|2160p)/i.test(link.quality))) return null;
-                      const replacement = fullHdReplacement(sources, result.links);
-                      if (replacement?.kind === "native") {
-                        const source = { ...replacement.source, label: "1080p" };
-                        if (isSavedVideo(source)) return null;
-                        return (
-                          <Button type="button" variant="outline" disabled={render.state === "working"} onClick={() => void onFreeRender(source)} className="h-auto whitespace-normal border-primary px-4 py-3 text-primary transition active:scale-[0.96]">
-                            <Download />{t.download} Full HD 1080p ({source.width}×{source.height}{source.size ? ` · ~${fmtSize(source.size)}` : ""})
-                          </Button>
-                        );
-                      }
-                      if (replacement?.kind === "link") {
-                        const link = replacement.link;
-                        return (
-                          <DownloadButton language={language} href={dl(link.url, "mp4", "1080p")} variant="outline" className="h-auto whitespace-normal border-primary px-4 py-3 text-primary transition active:scale-[0.96]">
-                            <Download />{t.download} Full HD 1080p{link.size ? ` (${fmtSize(link.size)})` : ""}
-                          </DownloadButton>
-                        );
-                      }
-                      return <Button type="button" variant="outline" disabled title="This source does not supply a verified native 2K or 1080p stream." className="h-auto whitespace-normal border-primary px-4 py-3 text-primary"><Download />2K · Not available</Button>;
-                    })()}
 
 
                     {render.state === "done" && render.url && (
