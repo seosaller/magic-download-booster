@@ -36,14 +36,14 @@ function fmtSize(bytes?: number) {
   return `${Math.max(1, Math.round(bytes / 1e3))} KB`;
 }
 
-export function DownloaderPage({ reels = false, language = "vi", title, intro, placeholder, example, children }: { reels?: boolean; language?: Language; title?: string; intro?: string; placeholder?: string; example?: string; children?: ReactNode }) {
+export function DownloaderPage({ reels = false, defaultMode = "public", language = "vi", title, intro, placeholder, example, children }: { reels?: boolean; defaultMode?: "public" | "private"; language?: Language; title?: string; intro?: string; placeholder?: string; example?: string; children?: ReactNode }) {
   const t = copy[language];
   const run = useServerFn(fetchFbVideo);
   const resolveMedia = useMediaResolver();
   const begin = useServerFn(startRender);
   const check = useServerFn(renderStatus);
   const [url, setUrl] = useState("");
-  const [mode, setMode] = useState<"public" | "private">("public");
+  const [mode, setMode] = useState<"public" | "private">(defaultMode);
   const [pageSource, setPageSource] = useState("");
   const [sourceError, setSourceError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -373,10 +373,10 @@ export function DownloaderPage({ reels = false, language = "vi", title, intro, p
       <section className="hero-gradient px-4 py-10 sm:py-12 lg:py-16">
         <div className="mx-auto max-w-3xl text-center">
           <h1 className="text-2xl font-bold text-primary-foreground sm:text-3xl lg:text-4xl">
-            {title ?? (reels ? t.reelsTitle : t.videoTitle)}
+            {title ?? (mode === "private" ? t.privateTitle : reels ? t.reelsTitle : t.videoTitle)}
           </h1>
           <p className="mt-3 text-sm text-primary-foreground/85">
-            {intro ?? (reels ? t.reelsIntro : t.videoIntro)}
+            {intro ?? (mode === "private" ? t.privateIntro : reels ? t.reelsIntro : t.videoIntro)}
           </p>
 
           <div className="mt-6 inline-flex rounded-xl bg-black/15 p-1 backdrop-blur-sm" role="tablist" aria-label="Download mode">

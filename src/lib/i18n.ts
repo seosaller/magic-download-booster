@@ -2,15 +2,15 @@ export const languages = ['vi', 'en', 'pt', 'id'] as const;
 export type Language = typeof languages[number];
 export const languageNames: Record<Language, string> = { vi: 'Tiếng Việt', en: 'English', pt: 'Português', id: 'Bahasa Indonesia' };
 export const languagePaths = {
-  vi: { home: '/', reels: '/facebook-reels-downloader' },
-  en: { home: '/en', reels: '/en/facebook-reels-downloader' },
-  pt: { home: '/pt', reels: '/pt/facebook-reels-downloader' },
-  id: { home: '/id', reels: '/id/facebook-reels-downloader' },
+  vi: { home: '/', reels: '/facebook-reels-downloader', private: '/facebook-private-downloader' },
+  en: { home: '/en', reels: '/en/facebook-reels-downloader', private: '/en/facebook-private-downloader' },
+  pt: { home: '/pt', reels: '/pt/facebook-reels-downloader', private: '/pt/facebook-private-downloader' },
+  id: { home: '/id', reels: '/id/facebook-reels-downloader', private: '/id/facebook-private-downloader' },
 } as const;
 export function languageFromPath(path: string): Language {
   const first = path.split('/')[1];
   if (first === 'en' || first === 'pt' || first === 'id' || first === 'vi') return first;
-  return path === '/' || /^\/(facebook-reels|tiktok|tiktok-slideshow|douyin|twitter|threads)-downloader$/.test(path) ? 'vi' : 'en';
+  return path === '/' || /^\/(facebook-reels|facebook-private|tiktok|tiktok-slideshow|douyin|twitter|threads)-downloader$/.test(path) ? 'vi' : 'en';
 }
 export const copy = {
   en: {
@@ -31,6 +31,8 @@ export const copy = {
     about: 'About', help: 'Help', privacy: 'Privacy', terms: 'Terms', contact: 'Contact', menuOpen: 'Open menu', menuClose: 'Close menu', language: 'Choose language',
     rights: 'Download only content you own or have permission to save.', independent: 'Independent service. Not affiliated with Facebook or Meta.',
     publicTab: 'Public URL', privateTab: 'Private Video',
+    privateTitle: 'Facebook Private Video Downloader',
+    privateIntro: 'Extract and download private Facebook videos or Reels safely from your browser using the page source.',
     privatePlaceholder: 'Paste the Facebook page source (HTML) here...',
     privateButton: 'Extract Video',
     privateEmpty: 'Please paste the Facebook page source first.',
@@ -62,6 +64,8 @@ export const copy = {
     about: 'Giới thiệu', help: 'Trợ giúp', privacy: 'Quyền riêng tư', terms: 'Điều khoản', contact: 'Liên hệ', menuOpen: 'Mở menu', menuClose: 'Đóng menu', language: 'Chọn ngôn ngữ',
     rights: 'Chỉ tải nội dung bạn sở hữu hoặc được phép lưu.', independent: 'Dịch vụ độc lập. Không liên kết với Facebook hoặc Meta.',
     publicTab: 'Liên kết công khai', privateTab: 'Video riêng tư',
+    privateTitle: 'Trình tải video Facebook riêng tư',
+    privateIntro: 'Trích xuất và tải video hoặc Reels Facebook riêng tư an toàn ngay trên trình duyệt bằng mã nguồn trang.',
     privatePlaceholder: 'Dán mã nguồn trang Facebook (HTML) vào đây...',
     privateButton: 'Trích xuất video',
     privateEmpty: 'Vui lòng dán mã nguồn trang Facebook trước.',
@@ -93,6 +97,8 @@ export const copy = {
     about: 'Sobre', help: 'Ajuda', privacy: 'Privacidade', terms: 'Termos', contact: 'Contato', menuOpen: 'Abrir menu', menuClose: 'Fechar menu', language: 'Escolher idioma',
     rights: 'Baixe apenas conteúdo que você possui ou tem permissão para salvar.', independent: 'Serviço independente. Sem vínculo com Facebook ou Meta.',
     publicTab: 'Link público', privateTab: 'Vídeo privado',
+    privateTitle: 'Baixar vídeos privados do Facebook',
+    privateIntro: 'Extraia e baixe vídeos ou Reels privados do Facebook com segurança pelo navegador usando o código-fonte da página.',
     privatePlaceholder: 'Cole aqui o código-fonte da página do Facebook (HTML)...',
     privateButton: 'Extrair vídeo',
     privateEmpty: 'Cole primeiro o código-fonte da página do Facebook.',
@@ -124,6 +130,8 @@ export const copy = {
     about: 'Tentang', help: 'Bantuan', privacy: 'Privasi', terms: 'Ketentuan', contact: 'Kontak', menuOpen: 'Buka menu', menuClose: 'Tutup menu', language: 'Pilih bahasa',
     rights: 'Unduh hanya konten milik Anda atau yang diizinkan untuk disimpan.', independent: 'Layanan independen. Tidak berafiliasi dengan Facebook atau Meta.',
     publicTab: 'Tautan publik', privateTab: 'Video pribadi',
+    privateTitle: 'Pengunduh Video Pribadi Facebook',
+    privateIntro: 'Ekstrak dan unduh video atau Reels Facebook pribadi dengan aman langsung dari browser menggunakan kode sumber halaman.',
     privatePlaceholder: 'Tempel kode sumber halaman Facebook (HTML) di sini...',
     privateButton: 'Ekstrak video',
     privateEmpty: 'Silakan tempel kode sumber halaman Facebook terlebih dahulu.',
@@ -138,10 +146,11 @@ export const copy = {
     ],
   },
 };
-export function downloaderHead(language: Language, reels = false) {
+export function downloaderHead(language: Language, mode: boolean | 'private' = false) {
   const text = copy[language];
-  const title = `${reels ? text.reelsTitle : text.videoTitle} — FB Download Hub`;
-  const description = reels ? text.reelsIntro : text.videoIntro;
+  const pageTitle = mode === 'private' ? text.privateTitle : mode ? text.reelsTitle : text.videoTitle;
+  const title = `${pageTitle} — FB Download Hub`;
+  const description = mode === 'private' ? text.privateIntro : mode ? text.reelsIntro : text.videoIntro;
   return { meta: [
     { title }, { name: 'description', content: description },
     { property: 'og:title', content: title }, { property: 'og:description', content: description },

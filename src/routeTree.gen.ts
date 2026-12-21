@@ -14,6 +14,7 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as DouyinDownloaderRouteImport } from './routes/douyin-downloader'
 import { Route as EnRouteImport } from './routes/en'
+import { Route as FacebookPrivateDownloaderRouteImport } from './routes/facebook-private-downloader'
 import { Route as FacebookReelsDownloaderRouteImport } from './routes/facebook-reels-downloader'
 import { Route as HelpRouteImport } from './routes/help'
 import { Route as IdRouteImport } from './routes/id'
@@ -26,18 +27,21 @@ import { Route as TiktokSlideshowDownloaderRouteImport } from './routes/tiktok-s
 import { Route as TwitterDownloaderRouteImport } from './routes/twitter-downloader'
 import { Route as ViRouteImport } from './routes/vi'
 import { Route as EnDouyinDownloaderRouteImport } from './routes/en_.douyin-downloader'
+import { Route as EnFacebookPrivateDownloaderRouteImport } from './routes/en_.facebook-private-downloader'
 import { Route as EnFacebookReelsDownloaderRouteImport } from './routes/en_.facebook-reels-downloader'
 import { Route as EnThreadsDownloaderRouteImport } from './routes/en_.threads-downloader'
 import { Route as EnTiktokDownloaderRouteImport } from './routes/en_.tiktok-downloader'
 import { Route as EnTiktokSlideshowDownloaderRouteImport } from './routes/en_.tiktok-slideshow-downloader'
 import { Route as EnTwitterDownloaderRouteImport } from './routes/en_.twitter-downloader'
 import { Route as IdDouyinDownloaderRouteImport } from './routes/id_.douyin-downloader'
+import { Route as IdFacebookPrivateDownloaderRouteImport } from './routes/id_.facebook-private-downloader'
 import { Route as IdFacebookReelsDownloaderRouteImport } from './routes/id_.facebook-reels-downloader'
 import { Route as IdThreadsDownloaderRouteImport } from './routes/id_.threads-downloader'
 import { Route as IdTiktokDownloaderRouteImport } from './routes/id_.tiktok-downloader'
 import { Route as IdTiktokSlideshowDownloaderRouteImport } from './routes/id_.tiktok-slideshow-downloader'
 import { Route as IdTwitterDownloaderRouteImport } from './routes/id_.twitter-downloader'
 import { Route as PtDouyinDownloaderRouteImport } from './routes/pt_.douyin-downloader'
+import { Route as PtFacebookPrivateDownloaderRouteImport } from './routes/pt_.facebook-private-downloader'
 import { Route as PtFacebookReelsDownloaderRouteImport } from './routes/pt_.facebook-reels-downloader'
 import { Route as PtThreadsDownloaderRouteImport } from './routes/pt_.threads-downloader'
 import { Route as PtTiktokDownloaderRouteImport } from './routes/pt_.tiktok-downloader'
@@ -73,6 +77,12 @@ const EnRoute = EnRouteImport.update({
   path: '/en',
   getParentRoute: () => rootRouteImport,
 } as any)
+const FacebookPrivateDownloaderRoute =
+  FacebookPrivateDownloaderRouteImport.update({
+    id: '/facebook-private-downloader',
+    path: '/facebook-private-downloader',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const FacebookReelsDownloaderRoute = FacebookReelsDownloaderRouteImport.update({
   id: '/facebook-reels-downloader',
   path: '/facebook-reels-downloader',
@@ -134,6 +144,12 @@ const EnDouyinDownloaderRoute = EnDouyinDownloaderRouteImport.update({
   path: '/en/douyin-downloader',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EnFacebookPrivateDownloaderRoute =
+  EnFacebookPrivateDownloaderRouteImport.update({
+    id: '/en_/facebook-private-downloader',
+    path: '/en/facebook-private-downloader',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const EnFacebookReelsDownloaderRoute =
   EnFacebookReelsDownloaderRouteImport.update({
     id: '/en_/facebook-reels-downloader',
@@ -166,6 +182,12 @@ const IdDouyinDownloaderRoute = IdDouyinDownloaderRouteImport.update({
   path: '/id/douyin-downloader',
   getParentRoute: () => rootRouteImport,
 } as any)
+const IdFacebookPrivateDownloaderRoute =
+  IdFacebookPrivateDownloaderRouteImport.update({
+    id: '/id_/facebook-private-downloader',
+    path: '/id/facebook-private-downloader',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const IdFacebookReelsDownloaderRoute =
   IdFacebookReelsDownloaderRouteImport.update({
     id: '/id_/facebook-reels-downloader',
@@ -198,6 +220,12 @@ const PtDouyinDownloaderRoute = PtDouyinDownloaderRouteImport.update({
   path: '/pt/douyin-downloader',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PtFacebookPrivateDownloaderRoute =
+  PtFacebookPrivateDownloaderRouteImport.update({
+    id: '/pt_/facebook-private-downloader',
+    path: '/pt/facebook-private-downloader',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const PtFacebookReelsDownloaderRoute =
   PtFacebookReelsDownloaderRouteImport.update({
     id: '/pt_/facebook-reels-downloader',
@@ -253,6 +281,7 @@ export interface FileRoutesByFullPath {
   '/contact': typeof ContactRoute
   '/douyin-downloader': typeof DouyinDownloaderRoute
   '/en': typeof EnRoute
+  '/facebook-private-downloader': typeof FacebookPrivateDownloaderRoute
   '/facebook-reels-downloader': typeof FacebookReelsDownloaderRoute
   '/help': typeof HelpRoute
   '/id': typeof IdRoute
@@ -265,18 +294,21 @@ export interface FileRoutesByFullPath {
   '/twitter-downloader': typeof TwitterDownloaderRoute
   '/vi': typeof ViRoute
   '/en/douyin-downloader': typeof EnDouyinDownloaderRoute
+  '/en/facebook-private-downloader': typeof EnFacebookPrivateDownloaderRoute
   '/en/facebook-reels-downloader': typeof EnFacebookReelsDownloaderRoute
   '/en/threads-downloader': typeof EnThreadsDownloaderRoute
   '/en/tiktok-downloader': typeof EnTiktokDownloaderRoute
   '/en/tiktok-slideshow-downloader': typeof EnTiktokSlideshowDownloaderRoute
   '/en/twitter-downloader': typeof EnTwitterDownloaderRoute
   '/id/douyin-downloader': typeof IdDouyinDownloaderRoute
+  '/id/facebook-private-downloader': typeof IdFacebookPrivateDownloaderRoute
   '/id/facebook-reels-downloader': typeof IdFacebookReelsDownloaderRoute
   '/id/threads-downloader': typeof IdThreadsDownloaderRoute
   '/id/tiktok-downloader': typeof IdTiktokDownloaderRoute
   '/id/tiktok-slideshow-downloader': typeof IdTiktokSlideshowDownloaderRoute
   '/id/twitter-downloader': typeof IdTwitterDownloaderRoute
   '/pt/douyin-downloader': typeof PtDouyinDownloaderRoute
+  '/pt/facebook-private-downloader': typeof PtFacebookPrivateDownloaderRoute
   '/pt/facebook-reels-downloader': typeof PtFacebookReelsDownloaderRoute
   '/pt/threads-downloader': typeof PtThreadsDownloaderRoute
   '/pt/tiktok-downloader': typeof PtTiktokDownloaderRoute
@@ -293,6 +325,7 @@ export interface FileRoutesByTo {
   '/contact': typeof ContactRoute
   '/douyin-downloader': typeof DouyinDownloaderRoute
   '/en': typeof EnRoute
+  '/facebook-private-downloader': typeof FacebookPrivateDownloaderRoute
   '/facebook-reels-downloader': typeof FacebookReelsDownloaderRoute
   '/help': typeof HelpRoute
   '/id': typeof IdRoute
@@ -305,18 +338,21 @@ export interface FileRoutesByTo {
   '/twitter-downloader': typeof TwitterDownloaderRoute
   '/vi': typeof ViRoute
   '/en/douyin-downloader': typeof EnDouyinDownloaderRoute
+  '/en/facebook-private-downloader': typeof EnFacebookPrivateDownloaderRoute
   '/en/facebook-reels-downloader': typeof EnFacebookReelsDownloaderRoute
   '/en/threads-downloader': typeof EnThreadsDownloaderRoute
   '/en/tiktok-downloader': typeof EnTiktokDownloaderRoute
   '/en/tiktok-slideshow-downloader': typeof EnTiktokSlideshowDownloaderRoute
   '/en/twitter-downloader': typeof EnTwitterDownloaderRoute
   '/id/douyin-downloader': typeof IdDouyinDownloaderRoute
+  '/id/facebook-private-downloader': typeof IdFacebookPrivateDownloaderRoute
   '/id/facebook-reels-downloader': typeof IdFacebookReelsDownloaderRoute
   '/id/threads-downloader': typeof IdThreadsDownloaderRoute
   '/id/tiktok-downloader': typeof IdTiktokDownloaderRoute
   '/id/tiktok-slideshow-downloader': typeof IdTiktokSlideshowDownloaderRoute
   '/id/twitter-downloader': typeof IdTwitterDownloaderRoute
   '/pt/douyin-downloader': typeof PtDouyinDownloaderRoute
+  '/pt/facebook-private-downloader': typeof PtFacebookPrivateDownloaderRoute
   '/pt/facebook-reels-downloader': typeof PtFacebookReelsDownloaderRoute
   '/pt/threads-downloader': typeof PtThreadsDownloaderRoute
   '/pt/tiktok-downloader': typeof PtTiktokDownloaderRoute
@@ -334,6 +370,7 @@ export interface FileRoutesById {
   '/contact': typeof ContactRoute
   '/douyin-downloader': typeof DouyinDownloaderRoute
   '/en': typeof EnRoute
+  '/facebook-private-downloader': typeof FacebookPrivateDownloaderRoute
   '/facebook-reels-downloader': typeof FacebookReelsDownloaderRoute
   '/help': typeof HelpRoute
   '/id': typeof IdRoute
@@ -346,18 +383,21 @@ export interface FileRoutesById {
   '/twitter-downloader': typeof TwitterDownloaderRoute
   '/vi': typeof ViRoute
   '/en_/douyin-downloader': typeof EnDouyinDownloaderRoute
+  '/en_/facebook-private-downloader': typeof EnFacebookPrivateDownloaderRoute
   '/en_/facebook-reels-downloader': typeof EnFacebookReelsDownloaderRoute
   '/en_/threads-downloader': typeof EnThreadsDownloaderRoute
   '/en_/tiktok-downloader': typeof EnTiktokDownloaderRoute
   '/en_/tiktok-slideshow-downloader': typeof EnTiktokSlideshowDownloaderRoute
   '/en_/twitter-downloader': typeof EnTwitterDownloaderRoute
   '/id_/douyin-downloader': typeof IdDouyinDownloaderRoute
+  '/id_/facebook-private-downloader': typeof IdFacebookPrivateDownloaderRoute
   '/id_/facebook-reels-downloader': typeof IdFacebookReelsDownloaderRoute
   '/id_/threads-downloader': typeof IdThreadsDownloaderRoute
   '/id_/tiktok-downloader': typeof IdTiktokDownloaderRoute
   '/id_/tiktok-slideshow-downloader': typeof IdTiktokSlideshowDownloaderRoute
   '/id_/twitter-downloader': typeof IdTwitterDownloaderRoute
   '/pt_/douyin-downloader': typeof PtDouyinDownloaderRoute
+  '/pt_/facebook-private-downloader': typeof PtFacebookPrivateDownloaderRoute
   '/pt_/facebook-reels-downloader': typeof PtFacebookReelsDownloaderRoute
   '/pt_/threads-downloader': typeof PtThreadsDownloaderRoute
   '/pt_/tiktok-downloader': typeof PtTiktokDownloaderRoute
@@ -376,6 +416,7 @@ export interface FileRouteTypes {
     | '/contact'
     | '/douyin-downloader'
     | '/en'
+    | '/facebook-private-downloader'
     | '/facebook-reels-downloader'
     | '/help'
     | '/id'
@@ -388,18 +429,21 @@ export interface FileRouteTypes {
     | '/twitter-downloader'
     | '/vi'
     | '/en/douyin-downloader'
+    | '/en/facebook-private-downloader'
     | '/en/facebook-reels-downloader'
     | '/en/threads-downloader'
     | '/en/tiktok-downloader'
     | '/en/tiktok-slideshow-downloader'
     | '/en/twitter-downloader'
     | '/id/douyin-downloader'
+    | '/id/facebook-private-downloader'
     | '/id/facebook-reels-downloader'
     | '/id/threads-downloader'
     | '/id/tiktok-downloader'
     | '/id/tiktok-slideshow-downloader'
     | '/id/twitter-downloader'
     | '/pt/douyin-downloader'
+    | '/pt/facebook-private-downloader'
     | '/pt/facebook-reels-downloader'
     | '/pt/threads-downloader'
     | '/pt/tiktok-downloader'
@@ -416,6 +460,7 @@ export interface FileRouteTypes {
     | '/contact'
     | '/douyin-downloader'
     | '/en'
+    | '/facebook-private-downloader'
     | '/facebook-reels-downloader'
     | '/help'
     | '/id'
@@ -428,18 +473,21 @@ export interface FileRouteTypes {
     | '/twitter-downloader'
     | '/vi'
     | '/en/douyin-downloader'
+    | '/en/facebook-private-downloader'
     | '/en/facebook-reels-downloader'
     | '/en/threads-downloader'
     | '/en/tiktok-downloader'
     | '/en/tiktok-slideshow-downloader'
     | '/en/twitter-downloader'
     | '/id/douyin-downloader'
+    | '/id/facebook-private-downloader'
     | '/id/facebook-reels-downloader'
     | '/id/threads-downloader'
     | '/id/tiktok-downloader'
     | '/id/tiktok-slideshow-downloader'
     | '/id/twitter-downloader'
     | '/pt/douyin-downloader'
+    | '/pt/facebook-private-downloader'
     | '/pt/facebook-reels-downloader'
     | '/pt/threads-downloader'
     | '/pt/tiktok-downloader'
@@ -456,6 +504,7 @@ export interface FileRouteTypes {
     | '/contact'
     | '/douyin-downloader'
     | '/en'
+    | '/facebook-private-downloader'
     | '/facebook-reels-downloader'
     | '/help'
     | '/id'
@@ -468,18 +517,21 @@ export interface FileRouteTypes {
     | '/twitter-downloader'
     | '/vi'
     | '/en_/douyin-downloader'
+    | '/en_/facebook-private-downloader'
     | '/en_/facebook-reels-downloader'
     | '/en_/threads-downloader'
     | '/en_/tiktok-downloader'
     | '/en_/tiktok-slideshow-downloader'
     | '/en_/twitter-downloader'
     | '/id_/douyin-downloader'
+    | '/id_/facebook-private-downloader'
     | '/id_/facebook-reels-downloader'
     | '/id_/threads-downloader'
     | '/id_/tiktok-downloader'
     | '/id_/tiktok-slideshow-downloader'
     | '/id_/twitter-downloader'
     | '/pt_/douyin-downloader'
+    | '/pt_/facebook-private-downloader'
     | '/pt_/facebook-reels-downloader'
     | '/pt_/threads-downloader'
     | '/pt_/tiktok-downloader'
@@ -497,6 +549,7 @@ export interface RootRouteChildren {
   ContactRoute: typeof ContactRoute
   DouyinDownloaderRoute: typeof DouyinDownloaderRoute
   EnRoute: typeof EnRoute
+  FacebookPrivateDownloaderRoute: typeof FacebookPrivateDownloaderRoute
   FacebookReelsDownloaderRoute: typeof FacebookReelsDownloaderRoute
   HelpRoute: typeof HelpRoute
   IdRoute: typeof IdRoute
@@ -509,18 +562,21 @@ export interface RootRouteChildren {
   TwitterDownloaderRoute: typeof TwitterDownloaderRoute
   ViRoute: typeof ViRoute
   EnDouyinDownloaderRoute: typeof EnDouyinDownloaderRoute
+  EnFacebookPrivateDownloaderRoute: typeof EnFacebookPrivateDownloaderRoute
   EnFacebookReelsDownloaderRoute: typeof EnFacebookReelsDownloaderRoute
   EnThreadsDownloaderRoute: typeof EnThreadsDownloaderRoute
   EnTiktokDownloaderRoute: typeof EnTiktokDownloaderRoute
   EnTiktokSlideshowDownloaderRoute: typeof EnTiktokSlideshowDownloaderRoute
   EnTwitterDownloaderRoute: typeof EnTwitterDownloaderRoute
   IdDouyinDownloaderRoute: typeof IdDouyinDownloaderRoute
+  IdFacebookPrivateDownloaderRoute: typeof IdFacebookPrivateDownloaderRoute
   IdFacebookReelsDownloaderRoute: typeof IdFacebookReelsDownloaderRoute
   IdThreadsDownloaderRoute: typeof IdThreadsDownloaderRoute
   IdTiktokDownloaderRoute: typeof IdTiktokDownloaderRoute
   IdTiktokSlideshowDownloaderRoute: typeof IdTiktokSlideshowDownloaderRoute
   IdTwitterDownloaderRoute: typeof IdTwitterDownloaderRoute
   PtDouyinDownloaderRoute: typeof PtDouyinDownloaderRoute
+  PtFacebookPrivateDownloaderRoute: typeof PtFacebookPrivateDownloaderRoute
   PtFacebookReelsDownloaderRoute: typeof PtFacebookReelsDownloaderRoute
   PtThreadsDownloaderRoute: typeof PtThreadsDownloaderRoute
   PtTiktokDownloaderRoute: typeof PtTiktokDownloaderRoute
@@ -567,6 +623,13 @@ declare module '@tanstack/react-router' {
       path: '/en'
       fullPath: '/en'
       preLoaderRoute: typeof EnRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/facebook-private-downloader': {
+      id: '/facebook-private-downloader'
+      path: '/facebook-private-downloader'
+      fullPath: '/facebook-private-downloader'
+      preLoaderRoute: typeof FacebookPrivateDownloaderRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/facebook-reels-downloader': {
@@ -653,6 +716,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EnDouyinDownloaderRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/en_/facebook-private-downloader': {
+      id: '/en_/facebook-private-downloader'
+      path: '/en/facebook-private-downloader'
+      fullPath: '/en/facebook-private-downloader'
+      preLoaderRoute: typeof EnFacebookPrivateDownloaderRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/en_/facebook-reels-downloader': {
       id: '/en_/facebook-reels-downloader'
       path: '/en/facebook-reels-downloader'
@@ -695,6 +765,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IdDouyinDownloaderRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/id_/facebook-private-downloader': {
+      id: '/id_/facebook-private-downloader'
+      path: '/id/facebook-private-downloader'
+      fullPath: '/id/facebook-private-downloader'
+      preLoaderRoute: typeof IdFacebookPrivateDownloaderRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/id_/facebook-reels-downloader': {
       id: '/id_/facebook-reels-downloader'
       path: '/id/facebook-reels-downloader'
@@ -735,6 +812,13 @@ declare module '@tanstack/react-router' {
       path: '/pt/douyin-downloader'
       fullPath: '/pt/douyin-downloader'
       preLoaderRoute: typeof PtDouyinDownloaderRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pt_/facebook-private-downloader': {
+      id: '/pt_/facebook-private-downloader'
+      path: '/pt/facebook-private-downloader'
+      fullPath: '/pt/facebook-private-downloader'
+      preLoaderRoute: typeof PtFacebookPrivateDownloaderRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pt_/facebook-reels-downloader': {
@@ -809,6 +893,7 @@ const rootRouteChildren: RootRouteChildren = {
   ContactRoute: ContactRoute,
   DouyinDownloaderRoute: DouyinDownloaderRoute,
   EnRoute: EnRoute,
+  FacebookPrivateDownloaderRoute: FacebookPrivateDownloaderRoute,
   FacebookReelsDownloaderRoute: FacebookReelsDownloaderRoute,
   HelpRoute: HelpRoute,
   IdRoute: IdRoute,
@@ -821,18 +906,21 @@ const rootRouteChildren: RootRouteChildren = {
   TwitterDownloaderRoute: TwitterDownloaderRoute,
   ViRoute: ViRoute,
   EnDouyinDownloaderRoute: EnDouyinDownloaderRoute,
+  EnFacebookPrivateDownloaderRoute: EnFacebookPrivateDownloaderRoute,
   EnFacebookReelsDownloaderRoute: EnFacebookReelsDownloaderRoute,
   EnThreadsDownloaderRoute: EnThreadsDownloaderRoute,
   EnTiktokDownloaderRoute: EnTiktokDownloaderRoute,
   EnTiktokSlideshowDownloaderRoute: EnTiktokSlideshowDownloaderRoute,
   EnTwitterDownloaderRoute: EnTwitterDownloaderRoute,
   IdDouyinDownloaderRoute: IdDouyinDownloaderRoute,
+  IdFacebookPrivateDownloaderRoute: IdFacebookPrivateDownloaderRoute,
   IdFacebookReelsDownloaderRoute: IdFacebookReelsDownloaderRoute,
   IdThreadsDownloaderRoute: IdThreadsDownloaderRoute,
   IdTiktokDownloaderRoute: IdTiktokDownloaderRoute,
   IdTiktokSlideshowDownloaderRoute: IdTiktokSlideshowDownloaderRoute,
   IdTwitterDownloaderRoute: IdTwitterDownloaderRoute,
   PtDouyinDownloaderRoute: PtDouyinDownloaderRoute,
+  PtFacebookPrivateDownloaderRoute: PtFacebookPrivateDownloaderRoute,
   PtFacebookReelsDownloaderRoute: PtFacebookReelsDownloaderRoute,
   PtThreadsDownloaderRoute: PtThreadsDownloaderRoute,
   PtTiktokDownloaderRoute: PtTiktokDownloaderRoute,
