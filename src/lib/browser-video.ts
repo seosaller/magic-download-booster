@@ -8,12 +8,12 @@ import { assertLocalVideoSize, videoMergeArgs } from "./video-merge";
 const cdnWasmUrl = "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm/ffmpeg-core.wasm";
 
 async function loadVideoEngine(ffmpeg: FFmpeg, signal: AbortSignal, onFallback?: () => void) {
-  async function load(wasmURL: string, limit: number) {
+  async function load(wasmURL: string, limit: number, script = new URL(coreURL, location.href).href) {
     signal.throwIfAborted();
     let timeout: ReturnType<typeof setTimeout> | undefined;
     try {
       await Promise.race([
-        ffmpeg.load({ coreURL, wasmURL, classWorkerURL }, { signal }),
+        ffmpeg.load({ coreURL: script, wasmURL, classWorkerURL }, { signal }),
         new Promise<never>((_, reject) => {
           timeout = setTimeout(() => reject(new Error("MP4 engine load timed out.")), limit);
         }),
@@ -31,7 +31,13 @@ async function loadVideoEngine(ffmpeg: FFmpeg, signal: AbortSignal, onFallback?:
   } catch {
     signal.throwIfAborted();
     onFallback?.();
-    await load(cdnWasmUrl, 40_000);
+    try {
+      await load(cdnWasmUrl, 40_000);
+    } catch {
+      signal.throwIfAborted();
+      onFallback?.();
+      await load(cdnWasmUrl, 45_000, cdnWasmUrl.replace(/\.wasm$/, ".js"));
+    }
   }
 }
 
@@ -63,6 +69,7 @@ export async function mergeBrowserVideo(video: string, audio: string, signal: Ab
     const data = new Uint8Array(size);
     let offset = 0;
     for (const chunk of chunks) { data.set(chunk, offset); offset += chunk.byteLength; }
+    if (!size) throw new Error("Empty media");
     return data;
   }
   try {
@@ -70,8 +77,13 @@ export async function mergeBrowserVideo(video: string, audio: string, signal: Ab
     progress(5);
     // Conversion still requires complete inputs, but engine startup and both
     // bounded media reads no longer wait for one another.
-    const loading = loadVideoEngine(ffmpeg, controller.signal);
-    const media = Promise.all([readMedia(video), readMedia(audio)]);
+    const loading = loadVideoEngine(ffmpeg, controller.signal, () => progress(8)).catch(() => {
+      throw new Error("Video processing failed to start after trying the backup engine. Use CloudConvert or HD/SD.");
+    });
+    const media = Promise.all([readMedia(video), readMedia(audio)]).catch(error => {
+      if (error instanceof Error && /too large/.test(error.message)) throw error;
+      throw new Error("The video source is unavailable. Refresh the link or use HD/SD.");
+    });
     const [, [videoData, audioData]] = await Promise.all([loading, media]);
     progress(20);
     await ffmpeg.writeFile("video.mp4", videoData);
@@ -96,11 +108,11 @@ export async function mergeBrowserVideo(video: string, audio: string, signal: Ab
   } catch (error) {
     if (controller.signal.aborted) throw new Error("Free video processing stopped or took too long. Try CloudConvert or download HD/SD instead.");
     if (error instanceof Error && /too large|source is unavailable|processing failed|processed video is empty|advertised resolution|verify the processed video resolution/.test(error.message)) throw error;
-    throw new Error("Free processing is unavailable in this browser or the source could not be loaded. Try CloudConvert or download HD/SD instead.");
+    throw new Error("The video could not be merged on this device. Try CloudConvert or HD/SD.");
   } finally {
     clearTimeout(timeout);
     signal.removeEventListener("abort", stop);
-    ffmpeg.terminate();
+    stop();
   }
 }
 export async function renderTikTokSlideshow(
