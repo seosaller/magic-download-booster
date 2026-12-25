@@ -52,3 +52,5 @@
 - [x] Test mixed-platform routes, MP4/MP3 and available higher-resolution downloads at phone, tablet and desktop sizes; record timings and limitations in LATENCY-VERIFICATION.md.
 - [ ] Fix TikTok canonical short links, per-attempt deadlines, immediate provider fallback, and browser-first timeout.
 - [ ] Verify supplied TikTok link, provider failure regression tests, and unchanged UI/MP3 flow.
+- [x] Make the site installable (PWA): manifest, icons, service worker, head links.
+- [ ] Play Store / App Store release: needs a Google Play Console account (one-time $25) or Apple Developer account ($99/yr) and packaging run outside this workspace — TWA via Bubblewrap for Android, Capacitor for iOS. Blocker: those accounts and the local build tooling are not available here.

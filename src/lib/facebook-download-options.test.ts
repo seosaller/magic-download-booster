@@ -1,5 +1,5 @@
 import { expect, it } from "bun:test";
-import { visibleDownloadLinks, visibleNativeSources } from "./facebook-download-options";
+import { visibleDownloadLinks, visibleNativeSources, fallbackVideoSource } from "./facebook-download-options";
 
 it("removes landscape and portrait 1080p while preserving higher native qualities", () => {
   const sources = [
@@ -24,11 +24,13 @@ it("hides native choices explicitly labeled 1080p and retains portrait 2K", () =
   ];
   expect(visibleNativeSources(sources).map(source => source.video)).toEqual(["2k"]);
 });
-it("offers native Full HD 1080p only when no 2K exists", async () => {
-  const { fullHdReplacement } = await import("./facebook-download-options");
-  const fhd = { label: "1080p", width: 1080, height: 1920, video: "fhd", audio: "a" };
-  expect(fullHdReplacement([fhd], [])?.kind).toBe("native");
-  expect(fullHdReplacement([fhd, { label: "2K", width: 1440, height: 2560, video: "2k", audio: "a" }], [])).toBeUndefined();
-  expect(fullHdReplacement([], [{ quality: "1080p" }])).toEqual({ kind: "link", link: { quality: "1080p" } });
-  expect(fullHdReplacement([{ label: "720p", width: 720, height: 1280, video: "hd", audio: "a" }], [{ quality: "HD" }])).toBeUndefined();
+it("keeps a 720p native stream only when no direct HD link is available", () => {
+  const hd720 = { label: "720p", width: 720, height: 1280, video: "hd", audio: "a" };
+  // A direct HD link already covers the download, so nothing is substituted.
+  expect(fallbackVideoSource([], [{ quality: "HD" }])).toBeUndefined();
+  expect(fallbackVideoSource([hd720], [{ quality: "HD" }])).toBeUndefined();
+  // Without an HD link, the 720p native stream keeps a download available.
+  expect(fallbackVideoSource([hd720], [{ quality: "SD" }])).toBe(hd720);
+  // Nothing to offer when the source list is empty.
+  expect(fallbackVideoSource([], [])).toBeUndefined();
 });

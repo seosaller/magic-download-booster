@@ -67,10 +67,10 @@ const FX_BODY = {
 };
 
 const GEN_BODY = {
-  formats: [{ label: "HD", url: "https://cdn.example.com/hd.mp4", ext: "mp4", size: 0 }],
+  formats: [{ label: "HD", type: "video", ext: "mp4", filesize: 0, url: "https://video.twimg.com/hd.mp4" }],
   title: "Example tweet",
   author: "Example",
-  thumbnail: "https://cdn.example.com/thumb.jpg",
+  thumbnail: "https://video.twimg.com/thumb.jpg",
 };
 
 // The mock distinguishes the three providers by host, so each test can
@@ -205,7 +205,9 @@ it("falls back to GenDownload when both mirrors fail", async () => {
   const video = await getTwitterVideo(
     "https://x.com/pawprintsdaily6/status/99999",
   );
-  expect(video.formats).toEqual(GEN_BODY.formats);
+  expect(video.formats).toEqual([
+    { label: "HD", ext: "mp4", size: 0, url: "https://video.twimg.com/hd.mp4" },
+  ]);
   expect(calls.vx).toHaveLength(1);
   expect(calls.fx).toHaveLength(1);
   expect(calls.gen).toHaveLength(1);

@@ -30,9 +30,13 @@ function sleep(ms: number) {
   return new Promise<void>((resolve) => setTimeout(resolve, ms));
 }
 
+function backoffFor(attempt: number): number {
+  return BACKOFF_MS[attempt] ?? BACKOFF_MS[BACKOFF_MS.length - 1] ?? 2_000;
+}
+
 function retryDelayMs(response: Response, attempt: number): number | null {
   if (!RETRYABLE_STATUSES.has(response.status)) return null;
-  const backoff = BACKOFF_MS[attempt] ?? BACKOFF_MS[BACKOFF_MS.length - 1];
+  const backoff = backoffFor(attempt);
   const retryAfter = response.headers.get("Retry-After");
   if (!retryAfter) return backoff;
   const seconds = Number(retryAfter);
@@ -97,7 +101,7 @@ async function fetchExtraction(url: string): Promise<GenVideo> {
       // A timeout or other network failure is transient: retry it like
       // a 5xx, with the same exponential backoff.
       if (attempt < MAX_ATTEMPTS - 1) {
-        await sleep(BACKOFF_MS[attempt] ?? BACKOFF_MS[BACKOFF_MS.length - 1]);
+        await sleep(backoffFor(attempt));
         continue;
       }
       break;
@@ -183,7 +187,7 @@ function mediaRequestHeaders(
     Referer: referer,
     Accept: "video/*,image/*,*/*;q=0.8",
   };
-  if (range) headers.Range = range;
+  if (range) headers["Range"] = range;
   return headers;
 }
 

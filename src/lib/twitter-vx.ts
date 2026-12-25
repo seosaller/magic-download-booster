@@ -19,14 +19,35 @@ export interface TwitterStatusRef {
 
 export function parseTwitterStatusUrl(url: string): TwitterStatusRef | null {
   const match = url.match(TWITTER_STATUS_PATTERN);
-  if (!match) return null;
-  return { username: match[1], statusId: match[2] };
+  const username = match?.[1];
+  const statusId = match?.[2];
+  if (!username || !statusId) return null;
+  return { username, statusId };
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   return typeof value === "object" && value !== null
     ? (value as Record<string, unknown>)
     : null;
+}
+
+// Provider payloads are untyped JSON, so every read goes through this
+// helper: it keeps index-signature access explicit and returns unknown
+// for anything the payload does not actually carry.
+function field(record: Record<string, unknown>, key: string): unknown {
+  return record[key];
+}
+
+function readString(record: Record<string, unknown> | null, key: string): string {
+  return record ? textValue(field(record, key)) : "";
+}
+
+function readNumber(record: Record<string, unknown> | null, key: string): number {
+  return record ? numberValue(field(record, key)) : 0;
+}
+
+function readArray(record: Record<string, unknown> | null, key: string): unknown[] {
+  return record ? asArray(field(record, key)) : [];
 }
 
 function asArray(value: unknown): unknown[] {
@@ -76,20 +97,31 @@ function buildVideo(
   return { title, author, thumbnail, formats: sorted };
 }
 
+// vxtwitter lists media as a flat array (`media_extended: [...]`); some
+// responses wrap the same items under `media_extended.videos`. Accept
+// both so a real tweet's single video is never dropped.
+function vxMediaItems(value: unknown): unknown[] {
+  if (Array.isArray(value)) return value;
+  const record = asRecord(value);
+  return record ? asArray(field(record, "videos")) : [];
+}
+
 export function parseVxTwitter(body: unknown): GenVideo | null {
   const data = asRecord(body);
   if (!data) return null;
-  const title = textValue(data.text) || "Twitter video";
-  const author = textValue(data.author_name) || textValue(data.author_name);
-  const media = asRecord(data.media_extended);
-  const thumbnail = textValue(media?.thumbnail_url);
+  const title = readString(data, "text") || "Twitter video";
+  const author =
+    readString(data, "author_name") || readString(data, "user_screen_name");
+  const items = vxMediaItems(field(data, "media_extended"));
+  const thumbnail = readString(asRecord(items[0]), "thumbnail_url");
   const formats: GenFormat[] = [];
-  for (const video of asArray(media?.videos)) {
+  for (const video of items) {
     const item = asRecord(video);
     if (!item) continue;
-    const url = validVideoUrl(item.url);
+    const url = validVideoUrl(field(item, "url"));
     if (!url) continue;
-    const label = labelForWidth(numberValue(item.size?.width));
+    const size = asRecord(field(item, "size"));
+    const label = labelForWidth(readNumber(size, "width"));
     formats.push({ label, ext: "mp4", size: 0, url });
   }
   return buildVideo(title, author, thumbnail, formats);
@@ -104,36 +136,32 @@ export function parseVxTwitter(body: unknown): GenVideo | null {
 export function parseFxTwitter(body: unknown): GenVideo | null {
   const data = asRecord(body);
   if (!data) return null;
-  const tweet = asRecord(data.tweet);
+  const tweet = asRecord(field(data, "tweet"));
   if (!tweet) return null;
-  const authorRecord = asRecord(tweet.author);
-  const title = textValue(tweet.text) || "Twitter video";
+  const authorRecord = asRecord(field(tweet, "author"));
+  const title = readString(tweet, "text") || "Twitter video";
   const author =
-    textValue(authorRecord?.name) || textValue(authorRecord?.screen_name);
-  const media = asRecord(tweet.media);
+    readString(authorRecord, "name") || readString(authorRecord, "screen_name");
+  const media = asRecord(field(tweet, "media"));
   let thumbnail = "";
   const best = new Map<string, { format: GenFormat; bitrate: number }>();
-  for (const video of asArray(media?.videos)) {
+  for (const video of readArray(media, "videos")) {
     const item = asRecord(video);
     if (!item) continue;
-    if (!thumbnail) thumbnail = textValue(item.thumbnail_url);
-    const fallbackWidth = numberValue(item.width);
-    const formats = asArray(item.formats);
+    if (!thumbnail) thumbnail = readString(item, "thumbnail_url");
+    const fallbackWidth = readNumber(item, "width");
+    const formats = readArray(item, "formats");
     for (const candidate of formats) {
       const formatRecord = asRecord(candidate);
-      if (!formatRecord || formatRecord.container !== "mp4") continue;
-      if (
-        typeof formatRecord.ext === "string" &&
-        formatRecord.ext !== "mp4"
-      ) {
-        continue;
-      }
-      const url = validVideoUrl(formatRecord.url);
+      if (!formatRecord || field(formatRecord, "container") !== "mp4") continue;
+      const ext = field(formatRecord, "ext");
+      if (typeof ext === "string" && ext !== "mp4") continue;
+      const url = validVideoUrl(field(formatRecord, "url"));
       if (!url) continue;
       const dims = url.match(/\/(\d+)x(\d+)\//);
-      const width = dims ? Number(dims[1]) : fallbackWidth;
+      const width = dims?.[1] ? Number(dims[1]) : fallbackWidth;
       const label = labelForWidth(width);
-      const bitrate = numberValue(formatRecord.bitrate);
+      const bitrate = readNumber(formatRecord, "bitrate");
       const existing = best.get(label);
       if (!existing || bitrate > existing.bitrate) {
         best.set(label, {
@@ -144,7 +172,7 @@ export function parseFxTwitter(body: unknown): GenVideo | null {
     }
     // fx videos without a formats list expose a single direct url.
     if (formats.length === 0) {
-      const url = validVideoUrl(item.url);
+      const url = validVideoUrl(field(item, "url"));
       if (url) {
         const label = labelForWidth(fallbackWidth);
         if (!best.has(label)) {

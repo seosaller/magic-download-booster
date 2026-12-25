@@ -18,7 +18,7 @@ export function OtherMediaResult({ resolution, language, sourceUrl }: { resoluti
       ? <TikTokSlideshowResult key={post.id} slideshow={post} language={language} />
       : <TikTokResult video={post} language={language} />;
   }
-  return <SocialResult resolution={resolution} language={language} sourceUrl={sourceUrl} />;
+  return <SocialResult resolution={resolution} language={language} {...(sourceUrl === undefined ? {} : { sourceUrl })} />;
 }
 
 function TikTokResult({ video, language }: { video: TikTokVideo; language: Language }) {

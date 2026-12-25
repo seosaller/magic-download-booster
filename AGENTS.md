@@ -33,3 +33,4 @@
 - Canonicalize TikTok share links through validated official redirects before browser-first Tikwm; use independent request deadlines and immediately switch shared-IP limits to GenDownload, then bounded public-post extraction, so rate limits cannot exhaust a shared retry deadline.
 - Keep Bun test files outside the application TypeScript compilation to prevent Bun's fetch declarations from overriding Worker/browser fetch types; run the tests with Bun separately.
 - Threads share redirects stay on validated official post/share URLs; public post extraction selects each carousel video's best playable version separately and excludes replies, while GenDownload is a disclosed fallback when the full list cannot be read.
+- The site is an installable PWA: public/sw.js caches only the offline shell and built assets and passes /api/, server-function, and dev-module requests straight to the network, so downloads and conversions are never served from cache.

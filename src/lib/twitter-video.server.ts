@@ -13,8 +13,9 @@ const pending = new Map<string, Promise<GenVideo>>();
 // return every video of the tweet, so select it here for them.
 function selectVideo(video: GenVideo, path: string): GenVideo {
   const match = /\/video\/(\d+)$/.exec(path);
-  if (!match) return video;
-  const index = Number.parseInt(match[1], 10) - 1;
+  const raw = match?.[1];
+  if (!raw) return video;
+  const index = Number.parseInt(raw, 10) - 1;
   const selected = video.formats[index];
   if (!selected) return video;
   return { ...video, formats: [selected] };
@@ -36,7 +37,8 @@ export async function getTwitterVideo(url: string) {
   // Keep the selected video when the post contains multiple videos.
   const path = pathname.replace(/\/$/, "");
   const post = /\/status\/(\d+)(\/video\/\d+)?$/.exec(path);
-  const key = post ? post[1] + (post[2] ?? "") : path;
+  const postId = post?.[1];
+  const key = postId ? postId + (post?.[2] ?? "") : path;
   const cached = recent.get(key);
   if (cached && cached.expires > Date.now()) return cached.video;
   recent.delete(key);

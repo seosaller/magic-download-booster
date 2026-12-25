@@ -10,7 +10,9 @@ export function isGenDownloadMediaUrl(value: string) {
 }
 const genFormatSchema = z.object({ label: z.string(), type: z.string(), ext: z.string(), filesize: z.number().nonnegative().nullish(), url: z.string() });
 export const genResponseSchema = z.object({ title: z.string().nullish(), thumbnail: z.string().nullish(), author: z.string().nullish(), formats: z.array(genFormatSchema) });
-export type GenVideo = { audioFormats?: { ext: string; url: string; size: number }[] | undefined; title: string; thumbnail: string; author: string; formats: { label: string; ext: string; size: number; url: string }[] };
+export type GenFormat = { label: string; ext: string; size: number; url: string };
+export type GenResponse = z.infer<typeof genResponseSchema>;
+export type GenVideo = { audioFormats?: { ext: string; url: string; size: number }[] | undefined; title: string; thumbnail: string; author: string; formats: GenFormat[] };
 export function normalizeGenVideo(body: unknown): GenVideo {
   const result = genResponseSchema.parse(body);
   const formats = result.formats.filter(format => format.type === "video" && ["mp4", "webm", "mov"].includes(format.ext.toLowerCase()) && isGenDownloadMediaUrl(format.url)).map(format => ({ label: format.label, ext: format.ext.toLowerCase(), size: format.filesize || 0, url: format.url }));
