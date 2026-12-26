@@ -131,6 +131,10 @@ export function DownloaderPage({ reels = false, defaultMode = "public", language
     };
   }, []);
 
+  useEffect(() => {
+    if (mode === "private") restoreSourceInput();
+  }, [mode, sourceLocked, hasSource, language]);
+
   function switchMode(next: "public" | "private") {
     if (next === mode) return;
     setMode(next);
@@ -139,6 +143,18 @@ export function DownloaderPage({ reels = false, defaultMode = "public", language
     setSourceError("");
     setAcceptedPaste(false);
     setRequestError("");
+  }
+
+  function sourceFieldValue(text: string) {
+    return text.length > PRIVATE_SOURCE_TEXTAREA_LIMIT
+      ? `✓ Page source loaded (${fmtSourceSize(text.length)}) — click ${t.privateButton}`
+      : text;
+  }
+
+  function restoreSourceInput() {
+    const input = sourceInput.current;
+    if (!input) return;
+    input.value = rawSourceRef.current ? sourceFieldValue(rawSourceRef.current) : "";
   }
 
   function applyLoadedSource(text: string) {
@@ -152,17 +168,9 @@ export function DownloaderPage({ reels = false, defaultMode = "public", language
       setSourceError(t.privateTooLarge);
       return;
     }
-    if (text.length > PRIVATE_SOURCE_TEXTAREA_LIMIT) {
-      rawSourceRef.current = text;
-      setSourceLocked(true);
-      if (sourceInput.current) {
-        sourceInput.current.value = `✓ Page source loaded (${fmtSourceSize(text.length)}) — click ${t.privateButton}`;
-      }
-    } else {
-      rawSourceRef.current = "";
-      setSourceLocked(false);
-      if (sourceInput.current) sourceInput.current.value = text;
-    }
+    rawSourceRef.current = text;
+    setSourceLocked(text.length > PRIVATE_SOURCE_TEXTAREA_LIMIT);
+    if (sourceInput.current) sourceInput.current.value = sourceFieldValue(text);
     setHasSource(Boolean(text.trim()));
   }
 
@@ -183,6 +191,11 @@ export function DownloaderPage({ reels = false, defaultMode = "public", language
     e.preventDefault();
     if (loading) return;
     const content = rawSourceRef.current || sourceInput.current?.value || "";
+    if (content.startsWith("✓ Page source loaded")) {
+      setSourceError(t.privateEmpty);
+      sourceInput.current?.focus();
+      return;
+    }
     if (!content.trim()) {
       setSourceError(t.privateEmpty);
       sourceInput.current?.focus();
@@ -535,7 +548,7 @@ export function DownloaderPage({ reels = false, defaultMode = "public", language
                     applyLoadedSource(value);
                     return;
                   }
-                  rawSourceRef.current = "";
+                  rawSourceRef.current = value;
                   setHasSource(Boolean(value.trim()));
                   setSourceError("");
                   setPasteError("");
