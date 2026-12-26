@@ -38,6 +38,9 @@ export const copy = {
     privateButton: 'Extract Video',
     privateEmpty: 'Please paste the Facebook page source first.',
     privateNotFound: 'No video found in the pasted source. Make sure you copied the full page source (Ctrl+U, Ctrl+A, Ctrl+C) while logged in on the video page.',
+    privateTooLarge: 'This page source is too large to process in the browser. Copy the source from the video page only, or upload a smaller HTML file.',
+    privateParseError: 'The pasted page source could not be read. Copy the full page source again and retry.',
+    privateFileError: 'The selected file could not be read. Choose a .html or .txt file that contains the Facebook page source.',
     privateGuideTitle: 'How to download a private Facebook video',
     privateGuideNote: 'Your HTML is parsed locally in your browser — your Facebook login is never shared.',
     privateGuideSteps: [
@@ -72,6 +75,9 @@ export const copy = {
     privateButton: 'Trích xuất video',
     privateEmpty: 'Vui lòng dán mã nguồn trang Facebook trước.',
     privateNotFound: 'Không tìm thấy video trong mã nguồn đã dán. Hãy đảm bảo bạn đã sao chép toàn bộ mã nguồn trang (Ctrl+U, Ctrl+A, Ctrl+C) khi đang đăng nhập trên trang video.',
+    privateTooLarge: 'Mã nguồn trang này quá lớn để xử lý trên trình duyệt. Chỉ sao chép mã nguồn từ trang video, hoặc tải lên tệp HTML nhỏ hơn.',
+    privateParseError: 'Không đọc được mã nguồn trang đã dán. Hãy sao chép lại toàn bộ mã nguồn rồi thử lại.',
+    privateFileError: 'Không đọc được tệp đã chọn. Hãy chọn tệp .html hoặc .txt chứa mã nguồn trang Facebook.',
     privateGuideTitle: 'Cách tải video Facebook riêng tư',
     privateGuideNote: 'Mã HTML được xử lý trực tiếp trên trình duyệt của bạn — thông tin đăng nhập Facebook không bao giờ được gửi đi.',
     privateGuideSteps: [
@@ -106,6 +112,9 @@ export const copy = {
     privateButton: 'Extrair vídeo',
     privateEmpty: 'Cole primeiro o código-fonte da página do Facebook.',
     privateNotFound: 'Nenhum vídeo encontrado no código colado. Verifique se você copiou todo o código-fonte (Ctrl+U, Ctrl+A, Ctrl+C) estando logado na página do vídeo.',
+    privateTooLarge: 'Este código-fonte é grande demais para processar no navegador. Copie o código apenas da página do vídeo ou envie um arquivo HTML menor.',
+    privateParseError: 'Não foi possível ler o código-fonte colado. Copie o código completo novamente e tente de novo.',
+    privateFileError: 'Não foi possível ler o arquivo selecionado. Escolha um arquivo .html ou .txt com o código-fonte da página do Facebook.',
     privateGuideTitle: 'Como baixar um vídeo privado do Facebook',
     privateGuideNote: 'O HTML é processado localmente no seu navegador — seu login do Facebook nunca é compartilhado.',
     privateGuideSteps: [
@@ -140,6 +149,9 @@ export const copy = {
     privateButton: 'Ekstrak video',
     privateEmpty: 'Silakan tempel kode sumber halaman Facebook terlebih dahulu.',
     privateNotFound: 'Video tidak ditemukan dalam kode sumber yang ditempel. Pastikan Anda menyalin seluruh kode sumber halaman (Ctrl+U, Ctrl+A, Ctrl+C) saat masuk di halaman video.',
+    privateTooLarge: 'Kode sumber halaman ini terlalu besar untuk diproses di browser. Salin kode sumber dari halaman video saja, atau unggah file HTML yang lebih kecil.',
+    privateParseError: 'Kode sumber yang ditempel tidak dapat dibaca. Salin ulang seluruh kode sumber halaman lalu coba lagi.',
+    privateFileError: 'File yang dipilih tidak dapat dibaca. Pilih file .html atau .txt yang berisi kode sumber halaman Facebook.',
     privateGuideTitle: 'Cara mengunduh video Facebook pribadi',
     privateGuideNote: 'HTML diproses langsung di browser Anda — akun Facebook Anda tidak pernah dibagikan.',
     privateGuideSteps: [
