@@ -180,6 +180,7 @@ export function DownloaderPage({ reels = false, defaultMode = "public", language
     setHasSource(false);
     setSourceError("");
     setPasteError("");
+    setResolution(null);
     if (sourceInput.current) {
       sourceInput.current.value = "";
       sourceInput.current.focus();
