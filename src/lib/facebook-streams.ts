@@ -10,6 +10,20 @@ function decode(value: string) {
   return value.replace(/\\u([0-9a-fA-F]{4})/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16))).replace(/\\\//g, "/").replace(/\\"/g, '"').replace(/&amp;/g, "&");
 }
 
+function collectTags(xml: string, open: string, close: string) {
+  const tags: string[] = [];
+  let from = 0;
+  while (from < xml.length) {
+    const start = xml.indexOf(open, from);
+    if (start < 0) break;
+    const end = xml.indexOf(close, start + open.length);
+    if (end < 0) break;
+    tags.push(xml.slice(start, end + close.length));
+    from = end + close.length;
+  }
+  return tags;
+}
+
 /** Read complete representations; never borrow dimensions from the next JSON item. */
 export function facebookStreams(html: string): NativeSource[] {
   const videos = new Map<string, { url: string; width: number; height: number; rate: number }>();
@@ -23,10 +37,11 @@ export function facebookStreams(html: string): NativeSource[] {
   for (const text of [html, decode(html)]) {
     for (const match of text.matchAll(/"(?:dash_manifest|dash_manifest_xml_string)"\s*:\s*"((?:\\.|[^"\\])*)"/g)) {
       const xml = decode(match[1] ?? "");
-      for (const adaptation of xml.match(/<AdaptationSet\b[\s\S]*?<\/AdaptationSet>/g) ?? [xml]) {
+      const adaptations = collectTags(xml, "<AdaptationSet", "</AdaptationSet>");
+      for (const adaptation of adaptations.length ? adaptations : [xml]) {
         const attr = (tag: string, name: string) => tag.match(new RegExp(`\\b${name}="([^"]*)"`))?.[1] ?? "";
         const inherited = adaptation.split(">")[0] ?? "";
-        for (const rep of adaptation.match(/<Representation\b[\s\S]*?<\/Representation>/g) ?? []) {
+        for (const rep of collectTags(adaptation, "<Representation", "</Representation>")) {
           const tag = rep.split(">")[0] ?? "";
           add(attr(tag, "mimeType") || attr(inherited, "mimeType"), Number(attr(tag, "width")), Number(attr(tag, "height")), decode(rep.match(/<BaseURL>([\s\S]*?)<\/BaseURL>/)?.[1] ?? "").replace(/<!\[CDATA\[|\]\]>/g, "").trim(), Number(attr(tag, "bandwidth")));
         }

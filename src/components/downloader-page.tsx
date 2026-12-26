@@ -1,7 +1,7 @@
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { fetchFbVideo } from "@/lib/fbdl.functions";
-import { parsePrivateFacebookHtml } from "@/lib/facebook-html";
+import { MAX_PRIVATE_SOURCE_CHARS, PRIVATE_SOURCE_TEXTAREA_LIMIT, parsePrivateFacebookHtml } from "@/lib/facebook-html";
 import { startRender, renderStatus } from "@/lib/render.functions";
 import { mp3Source } from "@/lib/mp3";
 import type { NativeSource } from "@/lib/facebook-streams";
@@ -34,6 +34,11 @@ function fmtSize(bytes?: number) {
   if (bytes >= 1e9) return `${(bytes / 1e9).toFixed(2)} GB`;
   if (bytes >= 1e6) return `${(bytes / 1e6).toFixed(1)} MB`;
   return `${Math.max(1, Math.round(bytes / 1e3))} KB`;
+}
+
+function fmtSourceSize(length: number) {
+  if (length >= 1024 * 1024) return `${(length / 1024 / 1024).toFixed(2)} MB`;
+  return `${Math.max(1, Math.round(length / 1024))} KB`;
 }
 
 export function DownloaderPage({ reels = false, defaultMode = "public", language = "vi", title, intro, placeholder, example, children }: { reels?: boolean; defaultMode?: "public" | "private"; language?: Language; title?: string; intro?: string; placeholder?: string; example?: string; children?: ReactNode }) {
@@ -126,6 +131,10 @@ export function DownloaderPage({ reels = false, defaultMode = "public", language
     };
   }, []);
 
+  useEffect(() => {
+    if (mode === "private") restoreSourceInput();
+  }, [mode, sourceLocked, hasSource, language]);
+
   function switchMode(next: "public" | "private") {
     if (next === mode) return;
     setMode(next);
@@ -136,20 +145,32 @@ export function DownloaderPage({ reels = false, defaultMode = "public", language
     setRequestError("");
   }
 
+  function sourceFieldValue(text: string) {
+    return text.length > PRIVATE_SOURCE_TEXTAREA_LIMIT
+      ? `✓ Page source loaded (${fmtSourceSize(text.length)}) — click ${t.privateButton}`
+      : text;
+  }
+
+  function restoreSourceInput() {
+    const input = sourceInput.current;
+    if (!input) return;
+    input.value = rawSourceRef.current ? sourceFieldValue(rawSourceRef.current) : "";
+  }
+
   function applyLoadedSource(text: string) {
     setSourceError("");
     setPasteError("");
-    if (text.length > 20_000) {
-      rawSourceRef.current = text;
-      setSourceLocked(true);
-      if (sourceInput.current) {
-        sourceInput.current.value = `✓ Page source loaded (${(text.length / 1024 / 1024).toFixed(2)} MB) — click ${t.privateButton}`;
-      }
-    } else {
+    if (text.length > MAX_PRIVATE_SOURCE_CHARS) {
       rawSourceRef.current = "";
       setSourceLocked(false);
-      if (sourceInput.current) sourceInput.current.value = text;
+      setHasSource(false);
+      if (sourceInput.current) sourceInput.current.value = "";
+      setSourceError(t.privateTooLarge);
+      return;
     }
+    rawSourceRef.current = text;
+    setSourceLocked(text.length > PRIVATE_SOURCE_TEXTAREA_LIMIT);
+    if (sourceInput.current) sourceInput.current.value = sourceFieldValue(text);
     setHasSource(Boolean(text.trim()));
   }
 
@@ -159,6 +180,7 @@ export function DownloaderPage({ reels = false, defaultMode = "public", language
     setHasSource(false);
     setSourceError("");
     setPasteError("");
+    setResolution(null);
     if (sourceInput.current) {
       sourceInput.current.value = "";
       sourceInput.current.focus();
@@ -170,6 +192,11 @@ export function DownloaderPage({ reels = false, defaultMode = "public", language
     e.preventDefault();
     if (loading) return;
     const content = rawSourceRef.current || sourceInput.current?.value || "";
+    if (content.startsWith("✓ Page source loaded")) {
+      setSourceError(t.privateEmpty);
+      sourceInput.current?.focus();
+      return;
+    }
     if (!content.trim()) {
       setSourceError(t.privateEmpty);
       sourceInput.current?.focus();
@@ -183,13 +210,18 @@ export function DownloaderPage({ reels = false, defaultMode = "public", language
     setRequestError("");
     setRender({ state: "idle", progress: 0 });
     setMp3({ state: "idle", progress: 0 });
-    const parsed = parsePrivateFacebookHtml(content, t.privateNotFound);
-    if (!parsed.ok) {
+    try {
+      const parsed = parsePrivateFacebookHtml(content, t.privateNotFound, t.privateTooLarge);
+      if (!parsed.ok) {
+        setResolution(null);
+        setSourceError(parsed.error ?? t.privateNotFound);
+        return;
+      }
+      setResolution({ platform: "facebook", result: parsed });
+    } catch {
       setResolution(null);
-      setSourceError(parsed.error ?? t.privateNotFound);
-      return;
+      setSourceError(t.privateParseError);
     }
-    setResolution({ platform: "facebook", result: parsed });
   }
 
   async function pasteSource() {
@@ -200,6 +232,10 @@ export function DownloaderPage({ reels = false, defaultMode = "public", language
       const text = await navigator.clipboard.readText();
       if (!text.trim()) {
         setPasteError("Your clipboard is empty. Copy the page source first, or paste it into the box manually.");
+        return;
+      }
+      if (text.length > MAX_PRIVATE_SOURCE_CHARS) {
+        setSourceError(t.privateTooLarge);
         return;
       }
       applyLoadedSource(text);
@@ -508,15 +544,20 @@ export function DownloaderPage({ reels = false, defaultMode = "public", language
                 readOnly={sourceLocked}
                 onChange={(e) => {
                   if (sourceLocked) return;
-                  rawSourceRef.current = "";
-                  setHasSource(Boolean(e.target.value.trim()));
+                  const value = e.target.value;
+                  if (value.length > PRIVATE_SOURCE_TEXTAREA_LIMIT) {
+                    applyLoadedSource(value);
+                    return;
+                  }
+                  rawSourceRef.current = value;
+                  setHasSource(Boolean(value.trim()));
                   setSourceError("");
                   setPasteError("");
                 }}
                 onPaste={(e) => {
                   const text = e.clipboardData.getData("text/plain");
                   if (!text) return;
-                  if (text.length > 20_000 || sourceLocked) {
+                  if (text.length > PRIVATE_SOURCE_TEXTAREA_LIMIT || sourceLocked) {
                     e.preventDefault();
                     applyLoadedSource(text);
                   }
@@ -534,7 +575,16 @@ export function DownloaderPage({ reels = false, defaultMode = "public", language
                 onChange={async (e) => {
                   const file = e.target.files?.[0];
                   if (!file) return;
-                  applyLoadedSource(await file.text());
+                  try {
+                    if (file.size > MAX_PRIVATE_SOURCE_CHARS) {
+                      setSourceError(t.privateTooLarge);
+                      e.target.value = "";
+                      return;
+                    }
+                    applyLoadedSource(await file.text());
+                  } catch {
+                    setSourceError(t.privateFileError);
+                  }
                 }}
               />
               <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
