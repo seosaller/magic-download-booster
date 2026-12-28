@@ -3,7 +3,6 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { fetchFbVideo } from "@/lib/fbdl.functions";
 import { MAX_PRIVATE_SOURCE_CHARS, PRIVATE_SOURCE_TEXTAREA_LIMIT, parsePrivateFacebookHtml } from "@/lib/facebook-html";
 import { startRender, renderStatus } from "@/lib/render.functions";
-import { mp3Source } from "@/lib/mp3";
 import type { NativeSource } from "@/lib/facebook-streams";
 import { fallbackVideoSource, visibleDownloadLinks } from "@/lib/facebook-download-options";
 import { MAX_FACEBOOK_LINK_LENGTH } from "@/lib/facebook-link";
@@ -385,30 +384,6 @@ export function DownloaderPage({ reels = false, defaultMode = "public", language
       void poll(started.jobId);
     } catch (err) {
       setRender({ state: "error", progress: 0, error: "Unable to complete the request. Please check your connection and try again." });
-    }
-  }
-
-  async function onMp3() {
-    if (!result || mp3Controller.current) return;
-    const controller = new AbortController();
-    mp3Controller.current = controller;
-    setMp3({ state: "working", progress: 5 });
-    try {
-      const fresh = result.originalUrl && Date.now() - (result.extractedAt ?? 0) > 60_000
-        ? await run({ data: { url: result.originalUrl } }) : result;
-      const source = fresh.ok ? mp3Source(fresh) : undefined;
-      if (!source) throw new Error("The original audio is unavailable. Process the Facebook link again.");
-      const blob = await encodeBrowserMp3(dl(source, "mp4", "audio-source"), controller.signal, (progress) => {
-        if (!controller.signal.aborted) setMp3({ state: "working", progress });
-      });
-      if (controller.signal.aborted) return;
-      const url = URL.createObjectURL(blob);
-      mp3File.current = url;
-      setMp3({ state: "done", progress: 100, url, size: blob.size });
-    } catch (error) {
-      if (!controller.signal.aborted) setMp3({ state: "error", progress: 0, error: error instanceof Error ? error.message : "MP3 conversion failed. Please try again." });
-    } finally {
-      if (mp3Controller.current === controller) mp3Controller.current = null;
     }
   }
 
