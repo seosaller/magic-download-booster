@@ -5,20 +5,20 @@ import { MAX_PRIVATE_SOURCE_CHARS, PRIVATE_SOURCE_TEXTAREA_LIMIT, parsePrivateFa
 import { startRender, renderStatus } from "@/lib/render.functions";
 import { mp3Source } from "@/lib/mp3";
 import type { NativeSource } from "@/lib/facebook-streams";
-import { fallbackVideoSource, visibleDownloadLinks, visibleNativeSources } from "@/lib/facebook-download-options";
+import { fallbackVideoSource, visibleDownloadLinks } from "@/lib/facebook-download-options";
 import { MAX_FACEBOOK_LINK_LENGTH } from "@/lib/facebook-link";
 import { detectDownloaderPlatform, downloaderLinkError } from "@/lib/media-link";
 import { useMediaResolver, type MediaResolution } from "@/lib/media-resolver";
 import { OtherMediaResult } from "@/components/other-media-result";
 import { assertLocalVideoSize } from "@/lib/video-merge";
-import { encodeBrowserMp3, mergeBrowserVideo } from "@/lib/browser-video";
+import { mergeBrowserVideo } from "@/lib/browser-video";
 import { DownloadButton } from "@/components/download-button";
 import { Button } from "@/components/ui/button";
 import { HomeContent } from "@/components/home-content";
 import { ReelsContent } from "@/components/reels-content";
 import { copy, type Language } from "@/lib/i18n";
 import { LocalizedContent } from "@/components/localized-content";
-import { Download, Music, LoaderCircle, Clipboard, X, CircleCheck, Upload } from "lucide-react";
+import { Download, LoaderCircle, Clipboard, X, CircleCheck, Upload } from "lucide-react";
 
 type RenderUi = {
   state: "idle" | "working" | "done" | "error";
@@ -692,23 +692,6 @@ export function DownloaderPage({ reels = false, defaultMode = "public", language
                       );
                     })()}
 
-                    {visibleNativeSources(result.sources ?? []).filter(source => !isSavedVideo(source)).map(source => (
-                      <Button
-                        key={source.video}
-                        type="button"
-                        variant="outline"
-                        disabled={render.state === "working"}
-                        onClick={() => void onFreeRender(source)}
-                        className="h-auto whitespace-normal border-primary px-4 py-3 text-primary transition active:scale-[0.96]"
-                      >
-                        <Download />
-                        {t.download} {source.label} ({source.width}×{source.height}
-                        {source.size
-                          ? ` · ~${fmtSize(source.size)}`
-                          : ""}
-                        )
-                      </Button>
-                    ))}
                     {(() => {
                       const fallback = fallbackVideoSource(result.sources ?? [], result.links);
                       if (!fallback || isSavedVideo(fallback)) return null;
@@ -761,19 +744,6 @@ export function DownloaderPage({ reels = false, defaultMode = "public", language
                         <Button type="button" variant="outline" onClick={() => void onRender()} className="mt-2 whitespace-normal">{t.cloud}</Button>
                       </div>
                     )}
-
-                    {mp3.state === "done" && mp3.url ? (
-                      <DownloadButton language={language} href={mp3.url} filename="facebook-audio-320kbps.mp3" variant="success" className="h-auto w-full whitespace-normal py-3 transition active:scale-[0.96]">
-                        <Download />{t.download} MP3 · {mp3Bitrate} kbps{mp3.size ? ` · ${fmtSize(mp3.size)}` : ""}
-                      </DownloadButton>
-                    ) : (
-                      <Button type="button" variant="outline" onClick={() => void onMp3()} disabled={mp3.state === "working"} className="h-auto w-full whitespace-normal border-primary py-3 text-primary transition active:scale-[0.96] active:brightness-90">
-                        {mp3.state === "working" ? <LoaderCircle className="motion-safe:animate-spin" /> : <Music className="text-chart-2 [&_path]:stroke-chart-1 [&_circle]:fill-chart-2/20" />}
-                        {mp3.state === "working" ? `${t.mp3Working} · ${mp3Bitrate} kbps… ${mp3.progress}%` : mp3.state === "error" ? `${t.mp3Retry} · ${mp3Bitrate} kbps` : `${t.download} MP3 · ${mp3Bitrate} kbps (${t.render})`}
-                      </Button>
-                    )}
-                    {mp3.state === "working" && <div role="progressbar" aria-label="MP3 conversion" aria-valuenow={mp3.progress} aria-valuemin={0} aria-valuemax={100} className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary transition-all" style={{ width: `${mp3.progress}%` }} /></div>}
-                    {mp3.state === "error" && <p role="alert" className="text-sm text-destructive">{mp3.error}</p>}
 
                     {(keyOpen || apiKey) && (
                       <div className="rounded-lg border border-border p-3 text-left">
