@@ -594,15 +594,6 @@ export function DownloaderPage({ reels = false, defaultMode = "public", language
             </form>
             {sourceError && <p role="alert" className="mt-3 rounded-lg bg-card px-3 py-2 text-sm leading-6 text-destructive">{sourceError}</p>}
             {pasteError && <p role="alert" className="mt-2 text-sm text-primary-foreground">{pasteError}</p>}
-            <div className="mt-4 rounded-xl bg-black/15 p-4 text-xs leading-6 text-primary-foreground/90 backdrop-blur-sm sm:text-sm">
-              <h2 className="font-semibold text-primary-foreground">{t.privateGuideTitle}</h2>
-              <ol className="mt-2 list-decimal space-y-1 pl-5">
-                {t.privateGuideSteps.map((step, i) => (
-                  <li key={i}>{step}</li>
-                ))}
-              </ol>
-              <p className="mt-2 text-xs text-primary-foreground/80">{t.privateGuideNote}</p>
-            </div>
           </div>
           )}
         </div>
@@ -652,35 +643,16 @@ export function DownloaderPage({ reels = false, defaultMode = "public", language
                     ))}
                     {(() => {
                       const fallback = fallbackVideoSource(result.sources ?? [], result.links);
-                      if (!fallback || isSavedVideo(fallback)) return null;
+                      if (!fallback) return null;
                       return (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          disabled={render.state === "working"}
-                          onClick={() => void onFreeRender(fallback)}
-                          className="h-auto whitespace-normal border-primary px-4 py-3 text-primary transition active:scale-[0.96]"
+                        <DownloadButton
+                          language={language}
+                          href={dl(fallback.video, "mp4", fallback.label)}
+                          className="h-auto w-full whitespace-normal py-3 transition active:scale-[0.96]"
                         >
                           <Download />
                           {t.download} {fallback.label} ({fallback.width}×{fallback.height}{fallback.size ? ` · ~${fmtSize(fallback.size)}` : ""})
-                        </Button>
-                      );
-                    })()}
-
-                    {(() => {
-                      const fallback = fallbackVideoSource(result.sources ?? [], result.links);
-                      if (!fallback || isSavedVideo(fallback)) return null;
-                      return (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          disabled={render.state === "working"}
-                          onClick={() => void onFreeRender(fallback)}
-                          className="h-auto whitespace-normal border-primary px-4 py-3 text-primary transition active:scale-[0.96]"
-                        >
-                          <Download />
-                          {t.download} {fallback.label} ({fallback.width}×{fallback.height}{fallback.size ? ` · ~${fmtSize(fallback.size)}` : ""})
-                        </Button>
+                        </DownloadButton>
                       );
                     })()}
 
@@ -772,6 +744,18 @@ export function DownloaderPage({ reels = false, defaultMode = "public", language
                 </div>
               </div>
             )}
+          </section>
+        )}
+
+        {mode === "private" && (
+          <section className={`mx-auto max-w-3xl rounded-xl border border-border bg-card p-5 text-card-foreground shadow-card ${loading || resolution || requestError ? "mt-6" : "-mt-8"}`}>
+            <h2 className="text-base font-semibold">{t.privateGuideTitle}</h2>
+            <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm leading-6 text-muted-foreground">
+              {t.privateGuideSteps.map((step, i) => (
+                <li key={i}>{step}</li>
+              ))}
+            </ol>
+            <p className="mt-3 text-xs text-muted-foreground">{t.privateGuideNote}</p>
           </section>
         )}
 
