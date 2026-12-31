@@ -1,7 +1,7 @@
-import { canonicalTikTokPost, isTikTokMediaUrl, tiktokLinkSchema, tiktokSlideshow, type TikTokSlideshow, type TikTokVideo } from "./tiktok";
+import { canonicalTikTokPost, hasNativeSinglePhotoVideo, isTikTokMediaUrl, tiktokLinkSchema, tiktokSlideshow, type TikTokSlideshow, type TikTokVideo } from "./tiktok";
 import { z } from "zod";
 
-const responseSchema = z.object({ code: z.number(), data: z.object({ id: z.string(), title: z.string().optional(), cover: z.string().optional(), play: z.string().optional(), wmplay: z.string().optional(), size: z.number().optional(), wm_size: z.number().optional(), music: z.string().nullish(), images: z.array(z.string()).nullish(), play_count: z.unknown().optional(), comment_count: z.unknown().optional(), share_count: z.unknown().optional(), author: z.object({ nickname: z.string().optional(), unique_id: z.unknown().optional(), avatar: z.unknown().optional() }).optional() }).optional() });
+const responseSchema = z.object({ code: z.number(), data: z.object({ id: z.string(), title: z.string().optional(), cover: z.string().optional(), play: z.string().optional(), wmplay: z.string().optional(), size: z.number().optional(), duration: z.unknown().optional(), wm_size: z.number().optional(), music: z.string().nullish(), images: z.array(z.string()).nullish(), play_count: z.unknown().optional(), comment_count: z.unknown().optional(), share_count: z.unknown().optional(), author: z.object({ nickname: z.string().optional(), unique_id: z.unknown().optional(), avatar: z.unknown().optional() }).optional() }).optional() });
 type ResolvedVideo = { video: TikTokVideo; play: string; wmplay: string | undefined };
 type ResolvedPost = ResolvedVideo | { slideshow: TikTokSlideshow };
 const resolvedVideos = new Map<string, { expires: number; result: ResolvedPost }>();
@@ -90,12 +90,13 @@ export async function getTikwmVideo(url: string): Promise<ResolvedPost> {
     const parsed = responseSchema.safeParse(body);
     if (!parsed.success || parsed.data.code !== 0 || !parsed.data.data || parsed.data.data.id !== post.id) throw new Error("This public TikTok post could not be retrieved.");
     const data = parsed.data.data;
-    if (data.images?.length) {
+    const nativePhotoVideo = hasNativeSinglePhotoVideo(data);
+    if (data.images?.length && !nativePhotoVideo) {
       const slideshow = tiktokSlideshow(data);
       if (!slideshow) throw new Error("The slideshow photos could not be retrieved.");
       return remember(post.id, { slideshow });
     }
-    if (post.kind === "photo" || !data.play || !isTikTokMediaUrl(data.play)) throw new Error("No downloadable media was found for this public TikTok post.");
+    if ((post.kind === "photo" && !nativePhotoVideo) || !data.play || !isTikTokMediaUrl(data.play)) throw new Error("No downloadable media was found for this public TikTok post.");
     const video: TikTokVideo = { id: post.id, title: data.title || "TikTok video", author: data.author?.nickname || "", cover: data.cover && isTikTokMediaUrl(data.cover) ? data.cover : "", size: data.size || 0, watermarkSize: data.wm_size || 0, watermark: Boolean(data.wmplay && isTikTokMediaUrl(data.wmplay)), source: data.play };
     return remember(post.id, { video, play: data.play, wmplay: data.wmplay && isTikTokMediaUrl(data.wmplay) ? data.wmplay : undefined });
   }

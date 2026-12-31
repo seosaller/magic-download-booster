@@ -30,6 +30,14 @@ export function isTikTokMediaUrl(value: string) {
   try { const url = new URL(value); return url.protocol === "https:" && !url.username && !url.password && !url.port && (/(^|\.)(tiktokcdn\.com|tiktokcdn-us\.com|tiktokcdn-eu\.com|tikwm\.com)$/.test(url.hostname) || /^v\d+-[a-z0-9-]+\.(?:us\.)?tiktok\.com$/.test(url.hostname)); } catch { return false; }
 }
 export type TikTokVideo = { id: string; title: string; author: string; cover: string; size: number; watermarkSize: number; watermark: boolean; source?: string | undefined };
+// Some static-looking posts already have a native playable file in the provider response.
+export function hasNativeSinglePhotoVideo(data: { images?: unknown; play?: unknown; size?: unknown; duration?: unknown }): boolean {
+  return Array.isArray(data.images) && data.images.length === 1
+    && typeof data.images[0] === "string" && isTikTokMediaUrl(data.images[0])
+    && typeof data.play === "string" && isTikTokMediaUrl(data.play)
+    && typeof data.size === "number" && Number.isFinite(data.size) && data.size > 0
+    && typeof data.duration === "number" && Number.isFinite(data.duration) && data.duration > 0;
+}
 export type TikTokSlideshow = {
   id: string;
   title: string;
@@ -99,11 +107,12 @@ export async function resolveTikTokInBrowser(url: string, resolveShort?: (url: s
     url = post.url;
     const response = await fetch("https://www.tikwm.com/api/", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ url }), signal: AbortSignal.timeout(TIKTOK_BROWSER_TIMEOUT_MS) });
     if (!response.ok) return null;
-    const body = await response.json() as { code?: number; data?: { id?: unknown; title?: unknown; cover?: unknown; play?: unknown; wmplay?: unknown; size?: unknown; wm_size?: unknown; images?: unknown; music?: unknown; play_count?: unknown; comment_count?: unknown; share_count?: unknown; author?: { nickname?: unknown; unique_id?: unknown; avatar?: unknown } } };
+    const body = await response.json() as { code?: number; data?: { id?: unknown; title?: unknown; cover?: unknown; play?: unknown; wmplay?: unknown; size?: unknown; wm_size?: unknown; duration?: unknown; images?: unknown; music?: unknown; play_count?: unknown; comment_count?: unknown; share_count?: unknown; author?: { nickname?: unknown; unique_id?: unknown; avatar?: unknown } } };
     const data = body.data;
     if (body.code !== 0 || !data || data.id !== post.id) return null;
-    if (Array.isArray(data.images) && data.images.length) return tiktokSlideshow({ ...data, id: data.id });
-    if (/\/photo\/\d+/.test(new URL(url).pathname)) return null;
+    const nativePhotoVideo = hasNativeSinglePhotoVideo(data);
+    if (Array.isArray(data.images) && data.images.length && !nativePhotoVideo) return tiktokSlideshow({ ...data, id: data.id });
+    if (post.kind === "photo" && !nativePhotoVideo) return null;
     if (typeof data.play !== "string" || !isTikTokMediaUrl(data.play)) return null;
     const text = (value: unknown) => typeof value === "string" ? value : "";
     const num = (value: unknown) => typeof value === "number" ? value : 0;
