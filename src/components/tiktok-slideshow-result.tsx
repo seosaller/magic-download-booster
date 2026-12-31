@@ -4,6 +4,7 @@ import { DownloadButton } from "@/components/download-button";
 import { Button } from "@/components/ui/button";
 import { renderTikTokSlideshow } from "@/lib/browser-video";
 import { tiktokSlideMedia, type TikTokSlideshow } from "@/lib/tiktok";
+import { TIKTOK_SINGLE_PHOTO_SECONDS } from "@/lib/tiktok-photo-video";
 import type { Language } from "@/lib/i18n";
 
 const shareLabels = {
@@ -27,6 +28,13 @@ const labels = {
   id: { photos: "Foto slideshow", photo: "Foto", audio: "Unduh audio asli", render: "Buat slideshow MP4", mp4: "Unduh slideshow MP4", working: "Membuat MP4", failure: "MP4 tidak dapat dibuat. Coba proses ulang tautan." },
 };
 
+const singleLabels = {
+  en: { download: "Download video (MP4)", detail: (seconds: number) => `One photo · ${seconds}-second silent video`, photo: "Download original photo" },
+  vi: { download: "Tải video (MP4)", detail: (seconds: number) => `Một ảnh · Video ${seconds} giây không âm thanh`, photo: "Tải ảnh gốc" },
+  pt: { download: "Baixar vídeo (MP4)", detail: (seconds: number) => `Uma foto · Vídeo de ${seconds} segundos sem áudio`, photo: "Baixar foto original" },
+  id: { download: "Unduh video (MP4)", detail: (seconds: number) => `Satu foto · Video ${seconds} detik tanpa suara`, photo: "Unduh foto asli" },
+};
+
 export function TikTokSlideshowResult({ slideshow, language }: { slideshow: TikTokSlideshow; language: Language }) {
   const text = labels[language];
   const details = postLabels[language];
@@ -38,7 +46,9 @@ export function TikTokSlideshowResult({ slideshow, language }: { slideshow: TikT
   ];
   const cover = slideshow.photos[0];
   const account = slideshow.username ? `@${slideshow.username}` : slideshow.author;
-  const filename = `tiktok-${slideshow.id}-slideshow.mp4`;
+  const single = slideshow.photos.length === 1;
+  const singleText = singleLabels[language];
+  const filename = single ? `tiktok-${slideshow.id}.mp4` : `tiktok-${slideshow.id}-slideshow.mp4`;
   const [progress, setProgress] = useState<number | null>(null);
   const [video, setVideo] = useState("");
   const [error, setError] = useState("");
@@ -95,13 +105,14 @@ export function TikTokSlideshowResult({ slideshow, language }: { slideshow: TikT
       <header className="flex min-w-0 items-center gap-3 sm:gap-4">
         {cover && <div className="relative aspect-[3/4] w-16 shrink-0 overflow-hidden rounded-lg bg-neutral-900 sm:w-20">
           <img src={tiktokSlideMedia(slideshow.id, "photo", cover, 1)} alt="" className="absolute inset-0 size-full object-cover" />
-          <span className="absolute inset-0 flex flex-col items-center justify-center bg-black/55 text-white">
+          {!single && <span className="absolute inset-0 flex flex-col items-center justify-center bg-black/55 text-white">
             <strong className="text-lg leading-tight">{slideshow.photos.length}</strong>
             <span className="text-xs">{details.slides}</span>
-          </span>
+          </span>}
         </div>}
         <div className="min-w-0">
           <h2 className="line-clamp-2 break-words text-base font-semibold">{slideshow.title}</h2>
+          {single && <p className="mt-1 text-xs text-muted-foreground">{singleText.detail(TIKTOK_SINGLE_PHOTO_SECONDS)}</p>}
           {account && <div className="mt-1 flex items-center gap-2 text-sm text-muted-foreground">
             {slideshow.avatar && <img src={slideshow.avatar} alt="" referrerPolicy="no-referrer" className="size-5 shrink-0 rounded-full object-cover" />}
             <span className="truncate">{account}</span>
@@ -119,12 +130,12 @@ export function TikTokSlideshowResult({ slideshow, language }: { slideshow: TikT
       <div className="grid min-w-0 gap-2 sm:grid-cols-2">
         {video ? (
           <DownloadButton language={language} href={video} filename={filename} className="h-auto min-h-11 min-w-0 w-full whitespace-normal break-words py-2.5 text-center">
-            <Download />{text.mp4}
+            <Download />{single ? singleText.download : text.mp4}
           </DownloadButton>
         ) : (
           <Button disabled={progress !== null} onClick={() => void createVideo()} className="h-auto min-h-11 min-w-0 w-full whitespace-normal break-words py-2.5 text-center">
-            {progress === null ? <Film /> : <LoaderCircle className="animate-spin" />}
-            {progress === null ? text.render : `${text.working} · ${progress}%`}
+            {progress === null ? (single ? <Download /> : <Film />) : <LoaderCircle className="animate-spin" />}
+            {progress === null ? (single ? singleText.download : text.render) : `${text.working} · ${progress}%`}
           </Button>
         )}
         {shareFile && (
@@ -132,14 +143,14 @@ export function TikTokSlideshowResult({ slideshow, language }: { slideshow: TikT
             <Share2 />{shareLabels[language]}
           </Button>
         )}
-        {slideshow.audio && (
+        {!single && slideshow.audio && (
           <DownloadButton variant="outline" language={language} href={tiktokSlideMedia(slideshow.id, "audio", slideshow.audio)} className="h-auto min-h-11 min-w-0 w-full whitespace-normal break-words py-2.5 text-center">
             <Music2 />{text.audio}
           </DownloadButton>
         )}
       </div>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      <div>
+      {single && cover ? <DownloadButton variant="outline" language={language} href={tiktokSlideMedia(slideshow.id, "photo", cover, 1)} className="h-auto min-h-11 w-full whitespace-normal py-2.5 text-center"><Download />{singleText.photo}</DownloadButton> : <div>
         <h3 className="mb-3 text-sm font-semibold">{text.photos} ({slideshow.photos.length})</h3>
         <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
           {slideshow.photos.map((url, index) => {
@@ -157,7 +168,7 @@ export function TikTokSlideshowResult({ slideshow, language }: { slideshow: TikT
             );
           })}
         </ul>
-      </div>
+      </div>}
     </section>
   );
 }
