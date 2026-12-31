@@ -4,6 +4,7 @@ import localWasmURL from "../../node_modules/@ffmpeg/core/dist/esm/ffmpeg-core.w
 import classWorkerURL from "./video-worker?worker&url";
 import { tiktokSlideMedia, type TikTokSlideshow } from "./tiktok";
 import { assertLocalVideoSize, videoMergeArgs } from "./video-merge";
+import { TIKTOK_SINGLE_PHOTO_SECONDS, tiktokSinglePhotoVideoArgs } from "./tiktok-photo-video";
 
 const cdnWasmUrl = "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm/ffmpeg-core.wasm";
 const unpkgWasmUrl = "https://unpkg.com/@ffmpeg/core@0.12.10/dist/esm/ffmpeg-core.wasm";
@@ -242,9 +243,13 @@ export async function renderTikTokSlideshow(
         progress(10 + Math.round((index + 1) * 55 / slideshow.photos.length));
       }
     }
-    let duration = frames.length * 3;
-    const args = ["-f", "concat", "-safe", "1", "-i", "slides.txt"];
-    if (slideshow.audio) {
+    const single = frames.length === 1;
+    if (!frames.length) throw new Error("No photos were found.");
+    let duration = single ? TIKTOK_SINGLE_PHOTO_SECONDS : frames.length * 3;
+    const args = single
+      ? tiktokSinglePhotoVideoArgs(frames[0]!, "slideshow.mp4")
+      : ["-f", "concat", "-safe", "1", "-i", "slides.txt"];
+    if (!single && slideshow.audio) {
       failure = "The original audio could not load or be read. Paste the TikTok link again to refresh it.";
       const audio = await readMedia(tiktokSlideMedia(slideshow.id, "audio", slideshow.audio), "audio");
       await ffmpeg.writeFile("sound", new Uint8Array(await audio.arrayBuffer()), { signal: controller.signal });
@@ -264,13 +269,15 @@ export async function renderTikTokSlideshow(
       else args.push("-c:a", "aac", "-b:a", "160k");
     }
 
-    const secondsPerSlide = duration / frames.length;
-    const playlist = frames.map(name => `file '${name}'\nduration ${secondsPerSlide.toFixed(6)}\n`).join("") + `file '${frames.at(-1)}'\n`;
-    await ffmpeg.writeFile("slides.txt", new TextEncoder().encode(playlist), { signal: controller.signal });
+    if (!single) {
+      const secondsPerSlide = duration / frames.length;
+      const playlist = frames.map(name => `file '${name}'\nduration ${secondsPerSlide.toFixed(6)}\n`).join("") + `file '${frames.at(-1)}'\n`;
+      await ffmpeg.writeFile("slides.txt", new TextEncoder().encode(playlist), { signal: controller.signal });
 
-    // Extend the last frame through any rounding at the video frame boundary.
-    args.push("-t", duration.toFixed(6), "-vf", "fps=12,tpad=stop_mode=clone:stop_duration=1,format=yuv420p",
-      "-c:v", "libx264", "-preset", "ultrafast", "-movflags", "+faststart", "slideshow.mp4");
+      // Extend the last frame through any rounding at the video frame boundary.
+      args.push("-t", duration.toFixed(6), "-vf", "fps=12,tpad=stop_mode=clone:stop_duration=1,format=yuv420p",
+        "-c:v", "libx264", "-preset", "ultrafast", "-movflags", "+faststart", "slideshow.mp4");
+    }
     failure = "MP4 encoding could not finish in this browser. Keep the tab open and retry.";
     progress(75);
     let reported = 75;
